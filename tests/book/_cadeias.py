@@ -7,6 +7,7 @@ from datetime import date
 from options_engine.adapters.outbound.b3_calendar import B3_UTC_OFFSET
 from options_engine.application.ports.inbound import RankIncomeCommand
 from options_engine.application.use_cases.rank_income import RankIncomeOpportunitiesService
+from options_engine.domain.book.model import BookItem
 from options_engine.domain.book.presets import BookPreset, BookSettings
 from options_engine.domain.income.ranking import IncomeRanking
 from options_engine.domain.model.chain import OptionChain, OptionQuote
@@ -69,3 +70,14 @@ def ranking(chain: OptionChain, settings: BookSettings = MODERADO) -> IncomeRank
             expiries=settings.expiries,
         )
     )
+
+
+def ordem_por_vencimento(itens: Sequence[BookItem], *, maior_primeiro: bool) -> None:
+    """Os itens de uma estrutura: o vencimento mais próximo primeiro e, dentro de cada um, pelo
+    critério (tarefa 2.1: prazos não competem)."""
+    vencimentos = [i.expiry for i in itens]
+    assert vencimentos == sorted(vencimentos)
+    for vencimento in dict.fromkeys(vencimentos):
+        valores = [i.criterion.value for i in itens if i.expiry == vencimento]
+        assert len(valores) <= 5
+        assert valores == sorted(valores, reverse=maior_primeiro)

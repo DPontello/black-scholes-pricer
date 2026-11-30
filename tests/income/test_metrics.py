@@ -290,6 +290,32 @@ def test_venda_coberta_golden_liquido() -> None:
     _close(m.net_excess_over_cdi_annual_252, -0.0043090085371637155, "excesso líquido")
 
 
+def test_liquido_so_de_custos_golden() -> None:
+    """Rendimento líquido só da montagem, sem IR (tarefa 2.1, critério do Book), na base do bruto.
+
+    Put coberta K = 30,00 a 0,60, 21 du: montagem = 0,03 + 5,00 = 5,03
+      período = (60,00 - 5,03) / 3.000,00 = 0,0183233333...
+      anual   = 1,0183233333...^12 - 1    = 0,243450040926827233...
+    Venda coberta, ação a 32,00, call a 0,80, 42 du: montagem = 10,68 (opção + compra da ação)
+      período = (80,00 - 10,68) / 3.200,00 = 0,0216625
+      anual   = 1,0216625^6 - 1            = 0,137220599035288968...
+    O IR fica de fora: líquido com IR <= líquido só de custos <= bruto.
+    """
+    put, call = _csp(), _cc()
+    _close(put.net_of_costs_yield_period, 0.01832333333333333333, "put, período")
+    _close(put.net_of_costs_yield_annual_252, 0.2434500409268272334, "put, anual")
+    _close(call.net_of_costs_yield_period, 0.0216625, "call, período")
+    _close(call.net_of_costs_yield_annual_252, 0.1372205990352889687, "call, anual")
+    for m in (put, call):
+        assert m.net_yield_period < m.net_of_costs_yield_period < m.yield_period
+
+
+def test_liquido_so_de_custos_vencendo_hoje_nao_anualiza() -> None:
+    m = _csp(business_days=0)
+    assert m.net_of_costs_yield_annual_252 is None
+    _close(m.net_of_costs_yield_period, 0.01832333333333333333, "período")
+
+
 def test_venda_coberta_golden_extremos_liquidos() -> None:
     """Mesma operação: breakeven e extremos líquidos (ADR-0005 itens 3 e 4).
 

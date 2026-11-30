@@ -43,6 +43,14 @@ definidos, os números não são comparáveis entre si nem com a renda fixa.
 8. **Critério de ordenação padrão do ranking:** **rendimento anualizado
    líquido**; configurável no comando.
 
+   > **Atualizado em 2026-11-17 (decisão do autor, tarefa 2.1 do plano de melhorias):** no
+   > Book do app, o critério da Renda é o rendimento **líquido só de custos** (montagem:
+   > emolumentos e corretagem e, na venda coberta, a compra da ação), **sem o IR estimado**,
+   > com o bruto ao lado (`net_of_costs_yield_period` e `net_of_costs_yield_annual_252` em
+   > `IncomeMetrics`). E o Book não compara prazos: é agrupado por vencimento, com os 5
+   > melhores de cada estrutura em cada um. O painel HTML (`painel`) e os campos `net_*` (com
+   > IR) não mudam. Ver o `ledger-melhorias.md`.
+
 ## Premissas a verificar (gate do spike da Sprint 5)
 
 - Tabela de emolumentos vigente da B3 para opções sobre ações.

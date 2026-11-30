@@ -22,6 +22,8 @@ function Itens({ itens }: { itens: ItemBook[] }) {
     setAbertas(novas);
   }
 
+  const variosVencimentos = new Set(itens.map((item) => item.vencimento)).size > 1;
+
   function abrir(item: ItemBook) {
     navegar(`/montador?ativo=${encodeURIComponent(item.ativo)}`, {
       state: { pedido: item.pedido, vencimento: item.vencimento },
@@ -48,12 +50,21 @@ function Itens({ itens }: { itens: ItemBook[] }) {
         </tr>
       </thead>
       <tbody>
-        {itens.map((item) => {
+        {itens.map((item, i) => {
           const id = chave(item);
           const aberta = abertas.has(id);
           const strikes = item.pernas.map((p) => `${p.tipo} ${formatarPreco(p.strike)}`).join(" / ");
+          // Prazos não competem (tarefa 2.1): um bloco por vencimento, quando há mais de um.
+          const abreBloco = variosVencimentos && item.vencimento !== itens[i - 1]?.vencimento;
           return (
             <Fragment key={id}>
+              {abreBloco && (
+                <tr className="grupo-vencimento">
+                  <th colSpan={7} scope="rowgroup">
+                    Vencimento {formatarData(item.vencimento)} · {formatarDiasUteis(item.dias_uteis)}
+                  </th>
+                </tr>
+              )}
               <tr className="linha-item" onClick={() => alternar(id)}>
                 <td>
                   <button type="button" className="link" aria-expanded={aberta}>

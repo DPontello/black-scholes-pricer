@@ -13,7 +13,14 @@ from options_engine.domain.model.enums import ExerciseStyle, OptionType, Side
 from options_engine.domain.model.templates import Family
 from tests._tolerances import ABS_MATH_IDENTITY_FLOOR, REL_MATH_IDENTITY, assert_close
 from tests.application._mercado_falso import NOVEMBRO, cadeia, serie
-from tests.book._cadeias import DEZEMBRO, MODERADO, cadeia_larga, du, series_do_vencimento
+from tests.book._cadeias import (
+    DEZEMBRO,
+    MODERADO,
+    cadeia_larga,
+    du,
+    ordem_por_vencimento,
+    series_do_vencimento,
+)
 
 DIAS = {NOVEMBRO: du(NOVEMBRO), DEZEMBRO: du(DEZEMBRO)}
 ALTA = vol_context("PETR4", 0.40, 0.25, [])
@@ -111,8 +118,7 @@ def test_borboleta_tem_o_miolo_no_dinheiro_com_asas_a_um_e_dois_strikes() -> Non
         (("PETRK280", "PETRK300", "PETRK320"), (100, 200, 100)),
         (("PETRK260", "PETRK300", "PETRK340"), (100, 200, 100)),
     }
-    valores = [i.criterion.value for i in borboletas]
-    assert valores == sorted(valores, reverse=True)
+    ordem_por_vencimento(borboletas, maior_primeiro=True)
 
 
 def test_strangle_vendido_so_com_perda_ilimitada_liberada_e_rotulado() -> None:
@@ -131,8 +137,7 @@ def test_compras_de_vol_do_menor_movimento_ao_maior() -> None:
         ("PETRK300", "PETRW300"),
         ("PETRL300", "PETRX300"),
     }
-    valores = [i.criterion.value for i in straddles]
-    assert valores == sorted(valores)
+    ordem_por_vencimento(straddles, maior_primeiro=False)
     custo = {m.key: m.value for m in straddles[0].metrics}
     _perto(custo["custo_pct"], custo["debito"] / 3000.0)
 

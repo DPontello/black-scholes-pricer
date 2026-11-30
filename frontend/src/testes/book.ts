@@ -43,16 +43,18 @@ export function itemCoberta(extra: Partial<ItemBook> = {}): ItemBook {
     acao: { lado: "compra", quantidade: 100, origem: "compra" },
     qualidade: "executavel",
     criterio: {
-      chave: "anual",
-      rotulo: "anualizado",
+      chave: "anual_liquido",
+      rotulo: "anualizado líquido de custos",
       valor: 0.124,
       unidade: "percentual",
       texto: "12,4%",
     },
     numeros: [
+      { chave: "anual_bruto", rotulo: "anualizado bruto", valor: 0.126, unidade: "percentual", texto: "12,6%" },
       { chave: "premio", rotulo: "prêmio por ação", valor: 0.41, unidade: "reais", texto: "R$ 0,41" },
     ],
-    porque: "Venda coberta de PETRK320: o prêmio de R$ 0,41 por ação rende 12,4% ao ano.",
+    porque:
+      "Venda coberta de PETRK320: o prêmio de R$ 0,41 por ação rende 12,4% ao ano líquido de custos (12,6% bruto).",
     porque_curto: "Renda com as suas ações: recebe o prêmio e aceita vender no strike.",
     rotulos: [],
     pedido: {

@@ -378,3 +378,56 @@ Branch `fix/alertas-nao-avaliados`, a partir da `development` (`3795cc2`, já co
   avaliados com o Tryd fechado (1.3).
 - Próximo: a Sprint 2. Antes da 2.1, a decisão do conflito bruto × líquido (ADR-0005, item 8, e o
   `dfd6d4f`), registrada na segunda auditoria.
+
+## Sprint 2 — Book que não confunde rendimento com risco
+
+### Tarefa 2.1 — critério comparável entre prazos (decisões de 17/11)
+
+Branch `feat/book-por-vencimento`, a partir da `development` (`27138ac`, com a Sprint 1 inteira).
+
+- Ruling (autor, 17/11, base do número): o Book ordena e mostra o rendimento **líquido só de
+  custos** (emolumentos e corretagem e, na venda coberta, a compra da ação), **sem IR**, rotulado
+  "líquido de custos", com o bruto ao lado. Resolve o conflito da segunda auditoria: a ADR-0005
+  (item 8) passa a dizer "líquido de custos, sem IR", e o "bruto como a corretora mostra" de 09/11
+  (`dfd6d4f`) segue valendo para os números de ganho e perda. Custo se errado: um número novo no
+  domínio e dois por item na tela.
+- Ruling (autor, 17/11, prazos): o Book é **agrupado por vencimento** e ordenado dentro de cada
+  um, sem comparar prazos. Custo se errado: a lista cresce e deixa de haver um "melhor da faixa".
+- Ruling (autor, 17/11, quantidade): **5 itens de cada estrutura em cada vencimento** (hoje são 5
+  por estrutura somando os vencimentos). Custo se errado: até 10 ou 15 itens por estrutura,
+  conforme o preset (2 ou 3 vencimentos).
+
+Implementação:
+
+- Renda (`domain/income/metrics.py`): `IncomeMetrics` ganhou `net_of_costs_yield_period` e
+  `net_of_costs_yield_annual_252`, calculados dos campos que já existiam (prêmio, base de capital,
+  ações e `costs.setup`), sem mudar o construtor. Golden à mão: put coberta K = 30,00 a 0,60 em
+  21 du → 0,0183233… no período e 0,2434500… ao ano; venda coberta a 0,80 com a ação a 32,00 em
+  42 du → 0,0216625 e 0,1372206…
+- Book (`domain/book/renda.py`): o critério da venda coberta e da put coberta é o
+  `anual_liquido` ("anualizado líquido de custos"), com o `anual_bruto` nos números; o das travas,
+  o `retorno_risco_liquido`, com o `retorno_risco_bruto`. O porquê cita os dois ("rende 12,4% ao
+  ano líquido de custos (12,6% bruto)").
+- Escolha (`domain/book/model.py`, `best_per_structure`): os 5 melhores de cada estrutura **em
+  cada vencimento**; o vencimento mais próximo primeiro e, dentro dele, as estruturas na ordem de
+  sempre. Vale para as quatro famílias e para a junção de vários ativos.
+- Ruling: o cabeçalho de bloco ("Vencimento 19/11/2026 · 18 dias úteis") só aparece quando a
+  lista tem mais de um vencimento; com um só, a coluna "Vence" já diz tudo. Custo se errado: a tela
+  muda de forma conforme o preset.
+- Ruling: o cartão "O melhor de cada família" passa a ser "no vencimento mais próximo" (é o
+  primeiro item da lista, que agora começa pelo vencimento mais próximo). Custo se errado: um item
+  de prazo mais longo e melhor não aparece no cartão, só na aba.
+- Ruling: o painel HTML (`painel`) e os campos `net_*` (com IR) não mudam; só o Book do app. A
+  ADR-0005 (item 8) ganhou a nota de 17/11.
+- Tela: as chaves novas do critério levam o "?" ao glossário; os termos "Anualizado" e "Retorno
+  sobre o risco" dizem que o Book só compara o mesmo vencimento e mostra o líquido de custos.
+  README atualizado.
+- Testes: dois golden do líquido só de custos; a escolha com dois vencimentos
+  (`test_cinco_melhores_de_cada_estrutura_em_cada_vencimento_sem_comparar_prazos`, o aceite da
+  Sprint 2); o critério novo da Renda; os blocos da tabela (com dois vencimentos e com um). Quatro
+  testes das famílias conferiam uma ordem única entre vencimentos e passam a usar o ajudante
+  `ordem_por_vencimento` (`tests/book/_cadeias.py`).
+- Checagens: ruff, ruff format, mypy, import-linter; pytest em `tests/book`, `tests/income`,
+  `tests/application`, `tests/web` e `tests/adapters` (1816 passando); `tsc --noEmit` e os testes
+  dos componentes, do Book e do Aprender (228 passando).
+- Não conferido no app real: o Book com os arquivos reais, num preset de 2 e de 3 vencimentos.
