@@ -16,7 +16,8 @@ type Props = {
 
 // O termo do glossário que explica o critério de cada família; critério sem termo fica sem "?".
 export const TERMO_DO_CRITERIO: Record<string, string> = {
-  anual: "anualizado",
+  anual_liquido: "anualizado",
+  retorno_risco_liquido: "retorno-sobre-risco",
   retorno_risco: "retorno-sobre-risco",
   ganho_risco: "ganho-perda-maximos",
   dist_be: "empate",

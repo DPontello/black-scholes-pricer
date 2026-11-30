@@ -94,7 +94,7 @@ export function Book({ perfil, onPerfil }: Props) {
           <EtiquetasVol contextos={book.contextos} />
           {book.pregao !== null && (
             <>
-              <h2>O melhor de cada família</h2>
+              <h2>O melhor de cada família no vencimento mais próximo</h2>
               <div className="cartoes-destaque">
                 {FAMILIAS.map(([chave, rotulo]) => (
                   <CartaoDestaque

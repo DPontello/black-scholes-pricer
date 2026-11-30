@@ -322,15 +322,15 @@ export const TERMOS: TermoGlossario[] = [
     id: "anualizado",
     titulo: "Anualizado",
     texto:
-      "O retorno de uma operação levado para o prazo de um ano, com juros compostos, para comparar operações de prazos diferentes entre si e com o CDI. Usa 252 [dias úteis](dias-uteis) por ano.",
+      "O retorno de uma operação levado para o prazo de um ano, com juros compostos, para comparar com o CDI. Usa 252 [dias úteis](dias-uteis) por ano. A conta composta exagera os prazos curtos, por isso o Book só compara operações do mesmo [vencimento](vencimento). Lá ele aparece líquido de custos (emolumentos e corretagem, sem o IR), com o bruto ao lado.",
     exemplo: "Ganhar 1% em 21 dias úteis equivale a uns 12,7% ao ano.",
-    onde: "No critério da família Renda do Book.",
+    onde: "No critério da venda coberta e da put coberta, na família Renda do Book.",
   },
   {
     id: "retorno-sobre-risco",
     titulo: "Retorno sobre o risco",
     texto:
-      "Quanto você pode ganhar perto do que está arriscando: o ganho dividido pela perda máxima. Serve para comparar travas entre si.",
+      "Quanto você pode ganhar perto do que está arriscando: o ganho dividido pela perda máxima. Serve para comparar travas do mesmo [vencimento](vencimento). Nas travas da Renda, o Book mostra o número líquido de custos (sem o IR), com o bruto ao lado.",
     exemplo:
       "Uma trava que ganha até R$ 40,00 e perde até R$ 160,00 tem retorno sobre o risco de 25%.",
     onde: "No critério das travas da família Renda e das Direcionais com visão, no Book.",

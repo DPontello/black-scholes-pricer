@@ -11,7 +11,7 @@ from options_engine.domain.model.chain import PriceQuality
 from options_engine.domain.model.enums import ExerciseStyle, OptionType, Side, StockOrigin
 from options_engine.domain.model.templates import Family
 from tests.application._mercado_falso import NOVEMBRO, serie
-from tests.book._cadeias import DEZEMBRO, MODERADO, cadeia_larga, ranking
+from tests.book._cadeias import DEZEMBRO, MODERADO, cadeia_larga, ordem_por_vencimento, ranking
 
 
 def _texto(m: Metric) -> str:
@@ -30,7 +30,7 @@ def _simbolos(itens: tuple[BookItem, ...]) -> set[tuple[str, ...]]:
     return {tuple(leg.symbol for leg in i.legs) for i in itens}
 
 
-def test_venda_coberta_vira_item_pelo_anualizado_bruto_com_o_porque() -> None:
+def test_venda_coberta_vira_item_pelo_anualizado_liquido_de_custos_com_o_porque() -> None:
     r = ranking(cadeia_larga())
     candidato = _do_ranking(r, "PETRK320")
 
@@ -44,16 +44,23 @@ def test_venda_coberta_vira_item_pelo_anualizado_bruto_com_o_porque() -> None:
     assert (item.expiry, item.business_days) == (NOVEMBRO, candidato.metrics.business_days)
     assert item.stock == BookStock(Side.BUY, 100, StockOrigin.COMPRA)
     assert [(leg.side, leg.quantity) for leg in item.legs] == [(Side.SELL, 100)]
-    assert item.criterion.key == "anual"
-    assert item.criterion.value == candidato.metrics.yield_annual_252
+    # Tarefa 2.1: o critério é o líquido só de custos (sem IR), e o bruto vai ao lado.
+    assert (item.criterion.key, item.criterion.label) == (
+        "anual_liquido",
+        "anualizado líquido de custos",
+    )
+    assert item.criterion.value == candidato.metrics.net_of_costs_yield_annual_252
     numeros = {m.key: m.value for m in item.metrics}
+    assert numeros["anual_bruto"] == candidato.metrics.yield_annual_252
     assert numeros["premio"] == candidato.metrics.premium_per_share
     assert numeros["prob_exercicio"] == candidato.legs[0].exercise_probability
     assert numeros["delta"] == candidato.legs[0].delta
     assert "iv_rank" not in numeros
     texto = item.render_reason(_texto)
     assert "PETRK320" in texto
-    assert f"<anual={candidato.metrics.yield_annual_252:.4f}>" in texto
+    assert f"<anual_liquido={candidato.metrics.net_of_costs_yield_annual_252:.4f}>" in texto
+    assert "líquido de custos" in texto
+    assert f"<anual_bruto={candidato.metrics.yield_annual_252:.4f}>" in texto
     assert f"<premio={candidato.metrics.premium_per_share:.4f}>" in texto
 
 
@@ -64,9 +71,13 @@ def test_trava_de_credito_vira_item_pelo_retorno_sobre_o_risco() -> None:
     item = _item(renda_items(r, MODERADO, {}).items, "PETRX280", "PETRX260")
 
     assert (item.template_key, item.expiry, item.stock) == ("trava_alta_put", DEZEMBRO, None)
-    assert item.criterion.key == "retorno_risco"
-    assert item.criterion.value == candidato.metrics.yield_period
-    assert "PETRX280/PETRX260" in item.render_reason(_texto)
+    assert item.criterion.key == "retorno_risco_liquido"
+    assert item.criterion.value == candidato.metrics.net_of_costs_yield_period
+    numeros = {m.key: m.value for m in item.metrics}
+    assert numeros["retorno_risco_bruto"] == candidato.metrics.yield_period
+    texto = item.render_reason(_texto)
+    assert "PETRX280/PETRX260" in texto
+    assert "líquido de custos" in texto
 
 
 def test_put_coberta_e_trava_de_baixa_com_call_tem_a_estrutura_certa() -> None:
@@ -102,12 +113,11 @@ def test_referencias_e_exclusoes_do_ranking_passam_adiante() -> None:
     assert any(e.symbol == "PETRL340/?" and "sem strike" in e.reason for e in resultado.exclusions)
 
 
-def test_ate_5_itens_por_estrutura_do_melhor_para_o_pior() -> None:
+def test_ate_5_itens_por_estrutura_em_cada_vencimento_do_melhor_para_o_pior() -> None:
     resultado = renda_items(ranking(cadeia_larga()), MODERADO, {})
     for chave in {i.template_key for i in resultado.items}:
-        valores = [i.criterion.value for i in resultado.items if i.template_key == chave]
-        assert len(valores) <= 5
-        assert valores == sorted(valores, reverse=True)
+        itens = [i for i in resultado.items if i.template_key == chave]
+        ordem_por_vencimento(itens, maior_primeiro=True)
 
 
 def test_iv_rank_do_contexto_entra_nos_numeros() -> None:

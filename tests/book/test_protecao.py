@@ -13,7 +13,7 @@ from options_engine.domain.model.errors import InvalidDomainValueError
 from options_engine.domain.model.templates import Family
 from tests._tolerances import ABS_MATH_IDENTITY_FLOOR, REL_MATH_IDENTITY, assert_close
 from tests.application._mercado_falso import NOVEMBRO, serie
-from tests.book._cadeias import DEZEMBRO, MODERADO, cadeia_larga, du
+from tests.book._cadeias import DEZEMBRO, MODERADO, cadeia_larga, du, ordem_por_vencimento
 
 DIAS = {NOVEMBRO: du(NOVEMBRO), DEZEMBRO: du(DEZEMBRO)}
 LARGO = replace(MODERADO, max_spread_pct=1.5)
@@ -77,9 +77,9 @@ def test_collar_de_credito_vem_antes_e_tem_o_teto() -> None:
     _perto(collar.criterion.value, custo / 3000 * 21 / DIAS[NOVEMBRO])
     numeros = {m.key: m.value for m in collar.metrics}
     assert (numeros["teto"], numeros["teto_pct"]) == (32.0, 32.0 / 30.0)
-    collars = [i.criterion.value for i in resultado.items if i.template_key == "collar"]
-    assert collars == sorted(collars)
-    assert collars[0] < 0
+    collars = [i for i in resultado.items if i.template_key == "collar"]
+    ordem_por_vencimento(collars, maior_primeiro=False)
+    assert collars[0].criterion.value < 0
 
 
 def test_piso_abaixo_do_preset_fica_fora() -> None:

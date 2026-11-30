@@ -180,20 +180,24 @@ class FamilyResult:
 def best_per_structure(
     items: Iterable[BookItem], *, limit: int = ITEMS_PER_STRUCTURE
 ) -> tuple[BookItem, ...]:
-    """Os ``limit`` melhores de cada estrutura pelo critério (maior primeiro, menor nas
-    ``LOWER_IS_BETTER``), com desempate por ativo, vencimento e strikes; estruturas na ordem em
-    que aparecem."""
-    por_estrutura: dict[str, list[BookItem]] = defaultdict(list)
+    """Os ``limit`` melhores de cada estrutura EM CADA VENCIMENTO pelo critério (maior primeiro,
+    menor nas ``LOWER_IS_BETTER``), com desempate por ativo, vencimento e strikes.
+
+    Prazos não competem (decisão do autor, tarefa 2.1): o vencimento mais próximo vem primeiro e,
+    dentro de cada um, as estruturas na ordem em que aparecem.
+    """
+    ordem_das_estruturas: dict[str, int] = {}
+    grupos: dict[tuple[date, str], list[BookItem]] = defaultdict(list)
     for item in items:
-        por_estrutura[item.template_key].append(item)
+        ordem_das_estruturas.setdefault(item.template_key, len(ordem_das_estruturas))
+        grupos[(item.expiry, item.template_key)].append(item)
 
     def chave(item: BookItem) -> tuple[float, tuple[str, date, tuple[float, ...]]]:
         sinal = 1.0 if item.template_key in LOWER_IS_BETTER else -1.0
         return sinal * item.criterion.value, item.tie_break()
 
-    return tuple(
-        item for grupo in por_estrutura.values() for item in sorted(grupo, key=chave)[:limit]
-    )
+    na_ordem = sorted(grupos, key=lambda g: (g[0], ordem_das_estruturas[g[1]]))
+    return tuple(item for g in na_ordem for item in sorted(grupos[g], key=chave)[:limit])
 
 
 def passes_liquidity(trades: int, spread_pct: float | None, settings: BookSettings) -> bool:

@@ -300,6 +300,20 @@ class IncomeMetrics:
                 f"downside_protection deve ser finito; recebido {protecao!r}"
             )
 
+    @property
+    def net_of_costs_yield_period(self) -> float:
+        """Rendimento no período líquido só da montagem (emolumentos e corretagem e, na venda
+        coberta, a compra da ação), SEM o IR, na mesma base de capital do bruto. É o critério do
+        Book (decisão do autor, tarefa 2.1): o IR por operação é estimativa e fica de fora."""
+        receita = self.premium_per_share * self.reference_shares
+        capital = self.capital_base_per_share * self.reference_shares
+        return fsum((receita, -self.costs.setup.total)) / capital
+
+    @property
+    def net_of_costs_yield_annual_252(self) -> float | None:
+        """O mesmo, anualizado em base 252; ``None`` com ``business_days == 0``."""
+        return annualize_yield_252(self.net_of_costs_yield_period, self.business_days)
+
 
 def _depois_do_ir(schedule: CostSchedule, resultado: float, premium_result: float) -> float:
     """Resultado líquido de um cenário: o resultado antes do IR menos o IR estimado dele."""

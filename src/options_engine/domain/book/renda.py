@@ -28,22 +28,24 @@ __all__ = ["renda_items"]
 
 _PORQUE = {
     "venda_coberta": (
-        "Venda coberta de {serie}: o prêmio de {premio} por ação rende {anual} ao ano, com "
-        "{prob_exercicio} de probabilidade de exercício em {dias_uteis}."
+        "Venda coberta de {serie}: o prêmio de {premio} por ação rende {anual_liquido} ao ano "
+        "líquido de custos ({anual_bruto} bruto), com {prob_exercicio} de probabilidade de "
+        "exercício em {dias_uteis}."
     ),
     "put_coberta": (
-        "Put coberta de {serie}: o prêmio de {premio} por ação rende {anual} ao ano sobre o "
-        "caixa reservado, com {prob_exercicio} de probabilidade de exercício em {dias_uteis}."
+        "Put coberta de {serie}: o prêmio de {premio} por ação rende {anual_liquido} ao ano "
+        "líquido de custos ({anual_bruto} bruto) sobre o caixa reservado, com {prob_exercicio} "
+        "de probabilidade de exercício em {dias_uteis}."
     ),
     "trava_alta_put": (
-        "Trava de alta com put {serie}: o crédito de {premio} por ação rende {retorno_risco} "
-        "sobre o risco, com {prob_exercicio} de probabilidade de exercício da vendida em "
-        "{dias_uteis}."
+        "Trava de alta com put {serie}: o crédito de {premio} por ação rende "
+        "{retorno_risco_liquido} sobre o risco líquido de custos ({retorno_risco_bruto} bruto), "
+        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}."
     ),
     "trava_baixa_call": (
-        "Trava de baixa com call {serie}: o crédito de {premio} por ação rende {retorno_risco} "
-        "sobre o risco, com {prob_exercicio} de probabilidade de exercício da vendida em "
-        "{dias_uteis}."
+        "Trava de baixa com call {serie}: o crédito de {premio} por ação rende "
+        "{retorno_risco_liquido} sobre o risco líquido de custos ({retorno_risco_bruto} bruto), "
+        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}."
     ),
 }
 
@@ -81,14 +83,29 @@ def _item(candidate: IncomeCandidate, context: VolContext | None) -> BookItem:
     chave = _template_key(candidate)
     metricas = candidate.metrics
     vendida = candidate.legs[0]
+    # Critério: o líquido só de custos, sem IR; o bruto ao lado (decisão do autor, tarefa 2.1).
     if chave in ("venda_coberta", "put_coberta"):
-        assert metricas.yield_annual_252 is not None  # du >= 1: há anualização
-        criterio = Metric("anual", "anualizado", metricas.yield_annual_252, MetricUnit.PERCENT)
+        liquido, bruto = metricas.net_of_costs_yield_annual_252, metricas.yield_annual_252
+        assert liquido is not None and bruto is not None  # du >= 1: há anualização
+        criterio = Metric(
+            "anual_liquido", "anualizado líquido de custos", liquido, MetricUnit.PERCENT
+        )
+        ao_lado = Metric("anual_bruto", "anualizado bruto", bruto, MetricUnit.PERCENT)
     else:
         criterio = Metric(
-            "retorno_risco", "retorno sobre o risco", metricas.yield_period, MetricUnit.PERCENT
+            "retorno_risco_liquido",
+            "retorno sobre o risco líquido de custos",
+            metricas.net_of_costs_yield_period,
+            MetricUnit.PERCENT,
+        )
+        ao_lado = Metric(
+            "retorno_risco_bruto",
+            "retorno sobre o risco bruto",
+            metricas.yield_period,
+            MetricUnit.PERCENT,
         )
     apoio = [
+        ao_lado,
         Metric("premio", "prêmio por ação", metricas.premium_per_share, MetricUnit.CURRENCY),
         Metric(
             "prob_exercicio",

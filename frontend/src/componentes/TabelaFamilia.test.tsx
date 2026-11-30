@@ -66,13 +66,33 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
   expect(celulas(linhas[1]!)).toEqual([
     "▸ venda coberta PETR4 call 32,00",
     "19/11/2026 (18 dias úteis)",
-    "12,4% anualizado",
+    "12,4% anualizado líquido de custos",
     "R$ 350,11",
     "R$ 16.433,11",
     "62,0%",
     "abrir",
   ]);
   expect(celulas(linhas[2]!).slice(3, 6)).toEqual(["—", "—", "—"]);
+});
+
+test("vencimentos diferentes ficam em blocos, cada um com o cabeçalho do vencimento", () => {
+  const dezembro = outraSerie({ vencimento: "2026-12-17", dias_uteis: 36 });
+  montar(familia([itemCoberta(), dezembro]));
+  const linhas = screen.getAllByRole("row");
+  expect(linhas.map((l) => l.textContent?.split(" · ")[0] ?? "")).toEqual([
+    expect.stringContaining("Operação"),
+    "Vencimento 19/11/2026",
+    expect.stringContaining("venda coberta PETR4"),
+    "Vencimento 17/12/2026",
+    expect.stringContaining("venda coberta VALE3"),
+  ]);
+  expect(linhas[1]?.textContent).toBe("Vencimento 19/11/2026 · 18 dias úteis");
+  expect(linhas[3]?.textContent).toBe("Vencimento 17/12/2026 · 36 dias úteis");
+});
+
+test("um vencimento só não ganha cabeçalho de bloco", () => {
+  montar(familia([itemCoberta(), outraSerie()]));
+  expect(screen.queryByText(/^Vencimento /)).toBeNull();
 });
 
 test("ganho sem limite sai como o texto da API", () => {

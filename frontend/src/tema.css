@@ -1036,6 +1036,14 @@ a.ajuda:focus-visible {
   background: var(--painel);
 }
 
+/* Um bloco por vencimento: prazos diferentes não competem entre si. */
+.tabela-familia .grupo-vencimento th {
+  padding-top: 0.9rem;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid var(--borda);
+}
+
 .detalhe-operacao .linha-pernas,
 .detalhe-operacao .porque {
   margin: 0.35rem 0;

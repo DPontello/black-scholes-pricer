@@ -29,6 +29,9 @@ from options_engine.domain.model.templates import Family
 NOVEMBRO = date(2026, 11, 19)
 
 
+DEZEMBRO = date(2026, 12, 17)
+
+
 def _item(
     valor: float = 0.10,
     *,
@@ -37,12 +40,13 @@ def _item(
     strike: float = 28.0,
     qualidade: PriceQuality = PriceQuality.EXECUTAVEL,
     porque: str = "rende {criterio} com {premio} de prêmio",
+    vencimento: date = NOVEMBRO,
 ) -> BookItem:
     return BookItem(
         family=Family.RENDA,
         template_key=chave,
         underlying=ativo,
-        expiry=NOVEMBRO,
+        expiry=vencimento,
         business_days=18,
         legs=(
             BookLeg(
@@ -103,6 +107,29 @@ def test_cinco_melhores_por_estrutura_com_desempate_estavel() -> None:
     ]
     collars = [_item(v / 100, chave="collar", strike=20.0 + v) for v in (3, -1, 2)]
     assert [i.criterion.value for i in best_per_structure(collars, limit=2)] == [-0.01, 0.02]
+
+
+def test_cinco_melhores_de_cada_estrutura_em_cada_vencimento_sem_comparar_prazos() -> None:
+    # Dezembro rende mais em todos os itens, mas não tira novembro do book: prazos não competem.
+    dezembro = [_item(0.50 + v / 100, strike=20.0 + v, vencimento=DEZEMBRO) for v in range(7)]
+    novembro = [_item(v / 100, strike=20.0 + v) for v in range(7)]
+    trava = [_item(0.01, chave="trava_alta_put")]
+
+    melhores = best_per_structure([*dezembro, *novembro, *trava])
+
+    assert [(i.expiry, i.template_key, round(i.criterion.value, 2)) for i in melhores] == [
+        (NOVEMBRO, "put_coberta", 0.06),
+        (NOVEMBRO, "put_coberta", 0.05),
+        (NOVEMBRO, "put_coberta", 0.04),
+        (NOVEMBRO, "put_coberta", 0.03),
+        (NOVEMBRO, "put_coberta", 0.02),
+        (NOVEMBRO, "trava_alta_put", 0.01),
+        (DEZEMBRO, "put_coberta", 0.56),
+        (DEZEMBRO, "put_coberta", 0.55),
+        (DEZEMBRO, "put_coberta", 0.54),
+        (DEZEMBRO, "put_coberta", 0.53),
+        (DEZEMBRO, "put_coberta", 0.52),
+    ]
 
 
 def test_juntar_familias_refaz_os_cinco_melhores_entre_os_ativos() -> None:
