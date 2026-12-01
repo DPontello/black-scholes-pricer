@@ -176,37 +176,50 @@ class BookService:
         return dias
 
     def _view(self, resultado: FamilyResult) -> BookFamilyView:
+        itens: list[BookEntry] = []
+        exclusoes = list(resultado.exclusions)
+        for item in resultado.items:
+            pedido = self._pedido(item)
+            analise = self._outcome(pedido)
+            if isinstance(analise, str):
+                # Nenhum item no Book sem a perda máxima (decisão do autor, tarefa 2.2).
+                simbolos = "/".join(leg.symbol for leg in item.legs)
+                exclusoes.append(BookExclusion(simbolos, f"perda máxima não calculada: {analise}"))
+            else:
+                itens.append(BookEntry(item, pedido, analise))
         return BookFamilyView(
-            items=tuple(self._entry(i, analisar=True) for i in resultado.items),
-            references=tuple(self._entry(i, analisar=False) for i in resultado.references),
-            exclusions=resultado.exclusions,
+            items=tuple(itens),
+            # Referência não é recomendação: só o que é executável ganha resultado.
+            references=tuple(BookEntry(i, self._pedido(i)) for i in resultado.references),
+            exclusions=tuple(dict.fromkeys(exclusoes)),
         )
 
-    def _entry(self, item: BookItem, *, analisar: bool) -> BookEntry:
+    @staticmethod
+    def _pedido(item: BookItem) -> BuilderRequest:
         acao = (
             None
             if item.stock is None
             else BuilderStockInput(item.stock.side, item.stock.quantity, item.stock.origin)
         )
-        pedido = BuilderRequest(
+        return BuilderRequest(
             underlying=item.underlying,
             legs=tuple(BuilderLegInput(leg.symbol, leg.side, leg.quantity) for leg in item.legs),
             stock=acao,
             template=item.template_key,
         )
-        # Referência não é recomendação: só o que é executável ganha resultado.
-        return BookEntry(item, pedido, self._outcome(pedido) if analisar else None)
 
-    def _outcome(self, pedido: BuilderRequest) -> BookOutcome | None:
+    def _outcome(self, pedido: BuilderRequest) -> BookOutcome | str | None:
+        """O resultado no vencimento; o motivo (``str``) quando a análise falha; ``None`` só sem
+        montador (os testes e o comando de linha), em que não há análise para falhar."""
         if self._builder is None:
             return None
         try:
             analise = self._builder.analyze(pedido)
-        except DomainError:  # série sem preço, vencimento fora do calendário...
-            return None
+        except DomainError as erro:  # série sem preço, vencimento fora do calendário...
+            return str(erro)
         no_vencimento = analise.at_expiry
         if no_vencimento is None:
-            return None
+            return "sem resultado no vencimento"
         perda = no_vencimento.max_loss
         # ``max_loss`` é o pior resultado (negativo na perda); pior caso com lucro vira perda 0,
         # nunca o lucro como perda.

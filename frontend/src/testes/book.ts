@@ -71,6 +71,13 @@ export function itemCoberta(extra: Partial<ItemBook> = {}): ItemBook {
       perde_ate_texto: "R$ 16.433,11",
       chance_texto: "62,0%",
     },
+    perna_vendida: {
+      ticker: "PETRK320",
+      prob_exercicio: 0.18,
+      prob_texto: "18,0%",
+      desvios: 1.02,
+      desvios_texto: "1,02 desvios-padrão",
+    },
     ...extra,
   };
 }

@@ -47,6 +47,7 @@ const IDS = [
   "retorno-sobre-risco",
   "chance-de-lucro",
   "probabilidade-de-exercicio",
+  "distancia-do-strike",
   "empate",
   "ganho-perda-maximos",
 ];

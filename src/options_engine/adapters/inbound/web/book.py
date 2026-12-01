@@ -24,7 +24,13 @@ from options_engine.application.ports.book import (
 from options_engine.application.ports.inbound import ProfileUseCase
 from options_engine.domain.book.direcionais import Direction, DirectionalView
 from options_engine.domain.book.frases import short_reason
-from options_engine.domain.book.model import BookExclusion, BookLabel, Metric, MetricUnit
+from options_engine.domain.book.model import (
+    BookExclusion,
+    BookLabel,
+    Metric,
+    MetricUnit,
+    ShortLegRisk,
+)
 from options_engine.domain.model.enums import Side
 from options_engine.domain.model.profile import normalize_ticker
 from options_engine.domain.model.templates import template
@@ -85,7 +91,20 @@ class ResultadoOut(BaseModel):
     chance_texto: str
 
 
+class PernaVendidaOut(BaseModel):
+    """A perna vendida mais perto do dinheiro: a probabilidade de exercício (risco-neutra, pelo
+    modelo) e a distância do spot até o strike em desvios-padrão (tarefa 2.2)."""
+
+    ticker: str
+    prob_exercicio: float
+    prob_texto: str
+    desvios: float
+    desvios_texto: str
+
+
 class ItemOut(BaseModel):
+    """``perna_vendida``: ``null`` quando a estrutura não tem perna vendida."""
+
     familia: str
     estrutura: str
     nome: str
@@ -102,6 +121,7 @@ class ItemOut(BaseModel):
     rotulos: list[RotuloOut]
     pedido: AnaliseIn
     resultado: ResultadoOut | None
+    perna_vendida: PernaVendidaOut | None
 
 
 class ExclusaoOut(BaseModel):
@@ -200,6 +220,20 @@ def _resultado_out(resultado: BookOutcome | None) -> ResultadoOut | None:
     )
 
 
+def _perna_vendida_out(risco: ShortLegRisk | None) -> PernaVendidaOut | None:
+    if risco is None:
+        return None
+    prob = Metric("prob", "", risco.exercise_probability, MetricUnit.PERCENT)
+    desvios = Metric("desvios", "", risco.std_devs, MetricUnit.STD_DEVS)
+    return PernaVendidaOut(
+        ticker=risco.symbol,
+        prob_exercicio=risco.exercise_probability,
+        prob_texto=format_metric(prob),
+        desvios=risco.std_devs,
+        desvios_texto=format_metric(desvios),
+    )
+
+
 def _item_out(entrada: BookEntry) -> ItemOut:
     item = entrada.item
     return ItemOut(
@@ -236,6 +270,7 @@ def _item_out(entrada: BookEntry) -> ItemOut:
         rotulos=[RotuloOut(chave=r.value, texto=_ROTULOS[r]) for r in item.labels],
         pedido=pedido_out(entrada.request),
         resultado=_resultado_out(entrada.outcome),
+        perna_vendida=_perna_vendida_out(item.short_leg),
     )
 
 

@@ -217,3 +217,27 @@ def test_book_de_um_lado_so_nao_mede_spread_e_fica_fora() -> None:
     so_bid = replace(serie("PETRK320", 32.0), ask=None)
     itens = _rodar(ALTA, chain=cadeia_larga(so_bid)).items
     assert not any("PETRK320" in _simbolos(i) for i in itens)
+
+
+def test_vendas_de_vol_mostram_a_vendida_mais_perto_e_as_compras_nao_tem() -> None:
+    """Tarefa 2.2: no iron condor, a vendida com o strike mais perto do spot (em log)."""
+    spot = cadeia_larga().underlying.spot
+    condores = [i for i in _rodar(ALTA).items if i.template_key == "iron_condor_vendido"]
+    assert condores
+    for condor in condores:
+        vendidas = [leg for leg in condor.legs if leg.side is Side.SELL]
+        mais_perto = min(vendidas, key=lambda leg: abs(log(leg.strike / spot)))
+        assert condor.short_leg is not None
+        assert condor.short_leg.symbol == mais_perto.symbol
+        assert 0.0 < condor.short_leg.exercise_probability < 1.0
+    assert all(i.short_leg is None for i in _rodar(BAIXA).items)  # só compras de vol
+
+
+def test_toda_frase_da_volatilidade_cita_a_perda_maxima() -> None:
+    """Tarefa 2.2: perda em reais, ou "a perda é ilimitada" no strangle vendido."""
+    liberado = replace(LARGO, allow_unlimited_loss=True)
+    itens = [*_rodar(ALTA, liberado).items, *_rodar(BAIXA).items]
+    assert itens
+    for item in itens:
+        frase = item.render_reason(lambda m: f"<{m.key}>")
+        assert "perde até <risco>" in frase or "a perda é ilimitada" in frase

@@ -30,6 +30,7 @@ __all__ = [
     "FamilyResult",
     "Metric",
     "MetricUnit",
+    "ShortLegRisk",
     "best_per_structure",
     "passes_liquidity",
 ]
@@ -92,8 +93,28 @@ class BookStock:
 
 
 @dataclass(frozen=True, slots=True)
+class ShortLegRisk:
+    """A perna vendida mais perto do dinheiro (tarefa 2.2): ``exercise_probability`` é a
+    risco-neutra (N(d2) na call, N(-d2) na put) e ``std_devs``, a distância do spot até o strike
+    em desvios-padrão, com a mesma vol."""
+
+    symbol: str
+    exercise_probability: float
+    std_devs: float
+
+    def __post_init__(self) -> None:
+        if not (isfinite(self.exercise_probability) and 0.0 <= self.exercise_probability <= 1.0):
+            raise InvalidDomainValueError(
+                f"probabilidade de exercício fora de [0, 1]: {self.exercise_probability!r}"
+            )
+        if not (isfinite(self.std_devs) and self.std_devs >= 0.0):
+            raise InvalidDomainValueError(f"distância em desvios inválida: {self.std_devs!r}")
+
+
+@dataclass(frozen=True, slots=True)
 class BookItem:
-    """Uma recomendação; ``reason`` cita as métricas por ``{chave}`` (ver ``render_reason``)."""
+    """Uma recomendação; ``reason`` cita as métricas por ``{chave}`` (ver ``render_reason``).
+    ``short_leg``: a perna vendida mais perto do dinheiro; ``None`` sem perna vendida."""
 
     family: Family
     template_key: str
@@ -106,6 +127,7 @@ class BookItem:
     metrics: tuple[Metric, ...]
     reason: str
     labels: tuple[BookLabel, ...] = ()
+    short_leg: ShortLegRisk | None = None
 
     def __post_init__(self) -> None:
         if not self.legs:

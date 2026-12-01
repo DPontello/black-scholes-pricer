@@ -6,6 +6,7 @@ import { formatarData, formatarDiasUteis, formatarPreco } from "../formatacao";
 import { Ajuda } from "./Ajuda";
 import { LinhaPernas } from "./LinhaPernas";
 
+const COLUNAS = 9;
 const QUALIDADE = { executavel: "executável", indicativo: "indicativo", teorico: "teórico" };
 
 function chave(item: ItemBook): string {
@@ -44,6 +45,12 @@ function Itens({ itens }: { itens: ItemBook[] }) {
             Perde até <Ajuda id="ganho-perda-maximos" />
           </th>
           <th className="num">
+            Exercício <Ajuda id="probabilidade-de-exercicio" />
+          </th>
+          <th className="num">
+            Distância <Ajuda id="distancia-do-strike" />
+          </th>
+          <th className="num">
             Chance de lucro <Ajuda id="chance-de-lucro" />
           </th>
           <th />
@@ -60,7 +67,7 @@ function Itens({ itens }: { itens: ItemBook[] }) {
             <Fragment key={id}>
               {abreBloco && (
                 <tr className="grupo-vencimento">
-                  <th colSpan={7} scope="rowgroup">
+                  <th colSpan={COLUNAS} scope="rowgroup">
                     Vencimento {formatarData(item.vencimento)} · {formatarDiasUteis(item.dias_uteis)}
                   </th>
                 </tr>
@@ -87,6 +94,8 @@ function Itens({ itens }: { itens: ItemBook[] }) {
                 <td className={item.resultado === null ? "num" : "num baixa"}>
                   {item.resultado?.perde_ate_texto ?? "—"}
                 </td>
+                <td className="num">{item.perna_vendida?.prob_texto ?? "sem perna vendida"}</td>
+                <td className="num">{item.perna_vendida?.desvios_texto ?? "—"}</td>
                 <td className="num">{item.resultado?.chance_texto ?? "—"}</td>
                 <td>
                   <button
@@ -104,7 +113,7 @@ function Itens({ itens }: { itens: ItemBook[] }) {
               </tr>
               {aberta && (
                 <tr className="detalhe-operacao">
-                  <td colSpan={7}>
+                  <td colSpan={COLUNAS}>
                     <LinhaPernas item={item} />
                     <div className="numeros">
                       {item.numeros.map((m) => (

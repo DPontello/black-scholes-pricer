@@ -84,6 +84,7 @@ class _Serie:
     delta: float
     exercise_probability: float
     implied_vol: float | None
+    vol: float | None
 
     @property
     def symbol(self) -> str:
@@ -283,6 +284,7 @@ class RankIncomeOpportunitiesService:
             delta=resultado.greeks.delta,
             exercise_probability=risco.exercise_probability,
             implied_vol=risco.implied_vol,
+            vol=risco.vol,
         )
 
     # ------------------------------------------------------------------
@@ -527,4 +529,5 @@ class RankIncomeOpportunitiesService:
             trades=serie.quote.trades,
             volume=serie.quote.volume,
             spread_pct=serie.spread_pct,
+            vol=serie.vol,
         )

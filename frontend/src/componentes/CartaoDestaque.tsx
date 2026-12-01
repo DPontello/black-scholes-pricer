@@ -92,6 +92,16 @@ export function CartaoDestaque({ familia, rotulo, item, motivoVazio, onVerFamili
               classe={item.resultado === null ? undefined : "baixa"}
             />
             <Numero
+              rotulo="exercício"
+              texto={item.perna_vendida?.prob_texto ?? "sem perna vendida"}
+              termo="probabilidade-de-exercicio"
+            />
+            <Numero
+              rotulo="distância do strike"
+              texto={item.perna_vendida?.desvios_texto ?? "—"}
+              termo="distancia-do-strike"
+            />
+            <Numero
               rotulo="chance de lucro"
               texto={item.resultado?.chance_texto ?? "—"}
               termo="chance-de-lucro"

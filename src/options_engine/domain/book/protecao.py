@@ -31,6 +31,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    short_leg_risk,
 )
 from options_engine.domain.model.chain import OptionChain
 from options_engine.domain.model.enums import OptionType, Side, StockOrigin
@@ -151,6 +152,13 @@ def _item(
         Metric("piso", "piso por ação", put.strike, MetricUnit.CURRENCY),
         Metric("piso_pct", "piso em % do spot", put.strike / spot, MetricUnit.PERCENT),
         Metric("dias_uteis", "dias úteis", float(expiry.business_days), MetricUnit.BUSINESS_DAYS),
+        # Ação caindo até o piso mais o custo da proteção (o crédito do collar desconta).
+        Metric(
+            "perda_max",
+            "perda máxima",
+            max(0.0, (spot - put.strike) * lote + custo),
+            MetricUnit.CURRENCY,
+        ),
     ]
     if position.hypothetical:
         posicao = f"{lote} ações hipotéticas"
@@ -165,12 +173,14 @@ def _item(
         frase = (
             f"{posicao}: o collar {put.symbol}/{call.symbol} trava o piso em {{piso}} "
             "({piso_pct} do spot) e o teto em {teto} ({teto_pct}), com custo de {custo} "
-            "({custo_pct} da posição), o equivalente a {custo_mensal} ao mês."
+            "({custo_pct} da posição), o equivalente a {custo_mensal} ao mês; perde até "
+            "{perda_max}."
         )
     else:
         frase = (
             f"{posicao}: a put {put.symbol} garante o piso de {{piso}} ({{piso_pct}} do spot) "
-            "por {custo} ({custo_pct} da posição), o equivalente a {custo_mensal} ao mês."
+            "por {custo} ({custo_pct} da posição), o equivalente a {custo_mensal} ao mês; perde "
+            "até {perda_max}."
         )
     origem = StockOrigin.COMPRA if position.hypothetical else StockOrigin.CARTEIRA
     rotulos = (BookLabel.POSICAO_HIPOTETICA,) if position.hypothetical else ()
@@ -191,4 +201,5 @@ def _item(
         metrics=tuple(apoio),
         reason=frase,
         labels=(*rotulos, *approximation_labels(pernas)),
+        short_leg=short_leg_risk(pernas, expiry),
     )

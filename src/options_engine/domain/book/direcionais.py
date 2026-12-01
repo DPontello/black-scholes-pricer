@@ -33,6 +33,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    short_leg_risk,
 )
 from options_engine.domain.kernel.black_scholes import d1_d2
 from options_engine.domain.kernel.distributions import norm_cdf
@@ -215,13 +216,15 @@ def _barata(
             Metric("iv_rank", "IV rank", context.iv_rank, MetricUnit.PERCENT),
             Metric("premio", "prêmio por ação", perna.premium.premium, MetricUnit.CURRENCY),
             Metric("delta", "delta", perna.series.delta, MetricUnit.NUMBER),
+            Metric("risco", "perda máxima", -perda, MetricUnit.CURRENCY),
         ),
         reason=(
             f"A {nome} {perna.series.symbol} tem IV de {{iv_serie}} contra HV 21 de {{hv21}} "
             "(desconto de {desconto_vol}) com IV rank de {iv_rank}: opção barata pela vol, "
-            "sem visão de direção."
+            "sem visão de direção; perde até {risco}."
         ),
         labels=(BookLabel.NAO_DIRECIONAL, *approximation_labels(pernas)),
+        short_leg=short_leg_risk(pernas, expiry),
     )
 
 
@@ -267,7 +270,7 @@ def _com_visao(
         f"Visão de {view.direction.value} até {{alvo}}: {template(chave).name} {simbolos} "
         "custa {debito} e dá {resultado_alvo} se o ativo chegar ao alvo "
         "({retorno_risco} do risco), com {prob_alvo} de probabilidade de chegar lá pela vol "
-        "implícita."
+        "implícita; perde até {risco}."
     )
     return BookItem(
         family=Family.DIRECIONAIS,
@@ -283,4 +286,5 @@ def _com_visao(
         metrics=tuple(apoio),
         reason=frase,
         labels=approximation_labels(pernas),
+        short_leg=short_leg_risk(pernas, expiry),
     )

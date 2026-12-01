@@ -32,6 +32,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    short_leg_risk,
     std_devs_to,
 )
 from options_engine.domain.model.chain import OptionChain
@@ -188,7 +189,8 @@ class _Montador:
             pernas,
             criterio,
             apoio,
-            f"{frase} (ganho/risco {{ganho_risco}}), com {{prob_lucro}} de probabilidade de lucro.",
+            f"{frase} (ganho/risco {{ganho_risco}}), com {{prob_lucro}} de probabilidade de lucro; "
+            "perde até {risco}.",
         )
 
     def _strangle_vendido(self, pernas: list[PricedLeg]) -> BookItem | None:
@@ -238,7 +240,8 @@ class _Montador:
             criterio,
             apoio,
             f"{nome} custa {{debito}} ({{custo_pct}} do ativo) e precisa de um movimento de "
-            "{dist_be} até o breakeven mais perto, com {prob_lucro} de probabilidade de lucro.",
+            "{dist_be} até o breakeven mais perto, com {prob_lucro} de probabilidade de lucro; "
+            "perde até {risco}.",
         )
 
     # --- apoio --------------------------------------------------------------------------------
@@ -323,6 +326,7 @@ class _Montador:
             metrics=(*apoio, *vol),
             reason=abertura + frase,
             labels=(*_rotulos(contexto), *rotulos, *approximation_labels(pernas)),
+            short_leg=short_leg_risk(pernas, self.expiry),
         )
 
 

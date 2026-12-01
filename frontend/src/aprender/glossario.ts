@@ -351,7 +351,17 @@ export const TERMOS: TermoGlossario[] = [
       "A chance, pelo modelo, de a opção vendida terminar valendo a pena para quem a comprou e ser exercida no vencimento. Também é uma estimativa do modelo, não uma previsão.",
     exemplo:
       "Uma call vendida com probabilidade de exercício de 25%: pelo modelo, uma vez em quatro você teria de vender as ações.",
-    onde: "Nos números da família Renda do Book.",
+    onde:
+      "Na coluna Exercício do Book e no cartão de cada família, sempre da opção vendida mais perto do dinheiro, e no porquê da Renda.",
+  },
+  {
+    id: "distancia-do-strike",
+    titulo: "Distância do strike",
+    texto:
+      "Quanto o ativo precisa andar até o [strike](strike) da opção vendida mais perto do dinheiro, medido em desvios-padrão da [IV](iv) até o [vencimento](vencimento). Abaixo de 1, um movimento comum já chega lá; acima de 2, é raro pelo modelo. Também é uma estimativa do modelo, não uma previsão.",
+    exemplo:
+      "Com o ativo a R$ 30,00, uma put vendida com strike R$ 28,00, IV de 31% e 21 dias úteis está a 0,77 desvio-padrão: uma queda comum já chega ao strike.",
+    onde: "Na coluna Distância do Book e no cartão de cada família.",
   },
   {
     id: "empate",
