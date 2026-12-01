@@ -126,3 +126,24 @@ def test_posicao_invalida() -> None:
         ProtectedPosition("PETR4", 0, None, hypothetical=True)
     with pytest.raises(InvalidDomainValueError):
         ProtectedPosition("PETR4", 100, 0.0, hypothetical=False)
+
+
+def test_put_protetora_sem_vendida_e_collar_com_a_call_vendida() -> None:
+    """Tarefa 2.2: a put protetora só compra; no collar, a perna vendida é a call do teto."""
+    itens = _por_simbolos(_rodar().items)
+    assert itens[("PETRW280",)].short_leg is None
+    collar = itens[("PETRW280", "PETRK320")]
+    assert collar.short_leg is not None and collar.short_leg.symbol == "PETRK320"
+
+
+def test_toda_frase_da_protecao_cita_a_perda_maxima() -> None:
+    """Tarefa 2.2: perda máxima = (spot - piso) x ações + custo da proteção."""
+    spot = cadeia_larga().underlying.spot
+    for item in _rodar().items:
+        numeros = {m.key: m.value for m in item.metrics}
+        assert item.stock is not None
+        _perto(
+            numeros["perda_max"],
+            (spot - numeros["piso"]) * item.stock.quantity + numeros["custo"],
+        )
+        assert "perde até <perda_max>" in item.render_reason(lambda m: f"<{m.key}>")

@@ -16,9 +16,11 @@ from options_engine.domain.book.model import (
     FamilyResult,
     Metric,
     MetricUnit,
+    ShortLegRisk,
     passes_liquidity,
 )
 from options_engine.domain.book.presets import BookSettings
+from options_engine.domain.book.scan import LegRisk, nearest_short_leg
 from options_engine.domain.income.metrics import IncomeStructure
 from options_engine.domain.income.ranking import IncomeCandidate, IncomeRanking
 from options_engine.domain.model.enums import OptionType, Side, StockOrigin
@@ -30,22 +32,24 @@ _PORQUE = {
     "venda_coberta": (
         "Venda coberta de {serie}: o prêmio de {premio} por ação rende {anual_liquido} ao ano "
         "líquido de custos ({anual_bruto} bruto), com {prob_exercicio} de probabilidade de "
-        "exercício em {dias_uteis}."
+        "exercício em {dias_uteis}; no pior caso, perde até {perda_max}."
     ),
     "put_coberta": (
         "Put coberta de {serie}: o prêmio de {premio} por ação rende {anual_liquido} ao ano "
         "líquido de custos ({anual_bruto} bruto) sobre o caixa reservado, com {prob_exercicio} "
-        "de probabilidade de exercício em {dias_uteis}."
+        "de probabilidade de exercício em {dias_uteis}; no pior caso, perde até {perda_max}."
     ),
     "trava_alta_put": (
         "Trava de alta com put {serie}: o crédito de {premio} por ação rende "
         "{retorno_risco_liquido} sobre o risco líquido de custos ({retorno_risco_bruto} bruto), "
-        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}."
+        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}; no pior "
+        "caso, perde até {perda_max}."
     ),
     "trava_baixa_call": (
         "Trava de baixa com call {serie}: o crédito de {premio} por ação rende "
         "{retorno_risco_liquido} sobre o risco líquido de custos ({retorno_risco_bruto} bruto), "
-        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}."
+        "com {prob_exercicio} de probabilidade de exercício da vendida em {dias_uteis}; no pior "
+        "caso, perde até {perda_max}."
     ),
 }
 
@@ -60,8 +64,9 @@ def renda_items(
         for c in ranking.ranked
         if all(passes_liquidity(leg.trades, leg.spread_pct, settings) for leg in c.legs)
     ]
+    spots = {u.symbol: u.spot for u in ranking.underlyings}
     candidatos = [
-        _item(c, contexts.get(c.underlying))
+        _item(c, contexts.get(c.underlying), spots.get(c.underlying))
         for c in (*no_book, *ranking.references)
         if c.metrics.business_days >= 1
     ]
@@ -79,7 +84,19 @@ def _template_key(candidate: IncomeCandidate) -> str:
     return "trava_alta_put" if vendida.option_type is OptionType.PUT else "trava_baixa_call"
 
 
-def _item(candidate: IncomeCandidate, context: VolContext | None) -> BookItem:
+def _perna_vendida(candidate: IncomeCandidate, spot: float | None) -> ShortLegRisk | None:
+    """A vendida da estrutura de renda, com a N(d2) do ranking e a distância pela mesma vol."""
+    if spot is None:
+        return None
+    pernas = [
+        LegRisk(leg.symbol, leg.strike, leg.side, leg.exercise_probability, leg.vol)
+        for leg in candidate.legs
+        if leg.vol is not None
+    ]
+    return nearest_short_leg(pernas, spot, candidate.metrics.business_days)
+
+
+def _item(candidate: IncomeCandidate, context: VolContext | None, spot: float | None) -> BookItem:
     chave = _template_key(candidate)
     metricas = candidate.metrics
     vendida = candidate.legs[0]
@@ -107,6 +124,7 @@ def _item(candidate: IncomeCandidate, context: VolContext | None) -> BookItem:
     apoio = [
         ao_lado,
         Metric("premio", "prêmio por ação", metricas.premium_per_share, MetricUnit.CURRENCY),
+        Metric("perda_max", "perda máxima", -metricas.max_loss_per_position, MetricUnit.CURRENCY),
         Metric(
             "prob_exercicio",
             "probabilidade de exercício",
@@ -138,4 +156,5 @@ def _item(candidate: IncomeCandidate, context: VolContext | None) -> BookItem:
         metrics=tuple(apoio),
         reason=_PORQUE[chave].replace("{serie}", "/".join(leg.symbol for leg in candidate.legs)),
         labels=(BookLabel.CALL_AMERICANA_COMO_EUROPEIA,) if candidate.approximations else (),
+        short_leg=_perna_vendida(candidate, spot),
     )

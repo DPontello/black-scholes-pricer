@@ -122,6 +122,26 @@ def test_perda_sem_limite_sai_null_com_o_texto_sem_limite(tmp_path: Path) -> Non
     assert resultado["ganha_ate_texto"] == "R$ 350,11"
 
 
+def test_item_leva_a_perna_vendida_mais_perto_com_os_textos(tmp_path: Path) -> None:
+    """Tarefa 2.2: a probabilidade de exercício e a distância do strike na linha do item."""
+    corpo = _cliente(tmp_path).get("/api/book").json()
+
+    familias = corpo["familias"]
+    for item in familias["renda"]["itens"]:
+        vendida = item["perna_vendida"]
+        assert vendida["ticker"] in {p["ticker"] for p in item["pernas"] if p["lado"] == "venda"}
+        assert 0.0 < vendida["prob_exercicio"] < 1.0
+        assert vendida["prob_texto"].endswith("%")
+        assert vendida["desvios"] >= 0.0
+        assert vendida["desvios_texto"].endswith(" desvios-padrão")
+    compras = [
+        i
+        for i in familias["volatilidade"]["itens"]
+        if all(p["lado"] == "compra" for p in i["pernas"])
+    ]
+    assert all(i["perna_vendida"] is None for i in compras)
+
+
 def test_item_sem_resultado_sai_com_resultado_null(tmp_path: Path) -> None:
     corpo = _cliente(tmp_path).get("/api/book").json()
 

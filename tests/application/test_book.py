@@ -214,19 +214,24 @@ def test_pior_caso_com_lucro_vira_perda_zero() -> None:
 
 
 @pytest.mark.parametrize(
-    "erro",
-    [UnderlyingUnavailableError("PETR4: sem fechamento"), None],
+    ("erro", "motivo"),
+    [
+        (UnderlyingUnavailableError("PETR4: sem fechamento"), "PETR4: sem fechamento"),
+        (None, "sem resultado no vencimento"),
+    ],
     ids=["erro_de_dominio", "sem_resultado_no_vencimento"],
 )
-def test_analise_que_falha_deixa_o_resultado_vazio(erro: Exception | None) -> None:
+def test_analise_que_falha_tira_o_item_do_book_com_o_motivo(
+    erro: Exception | None, motivo: str
+) -> None:
+    """Tarefa 2.2 (decisão do autor): nenhum item no Book sem a perda máxima."""
     montador = MontadorFalso(erro=erro)
     book = _book(builder=montador)
 
-    entradas = _entradas(book)
-    assert entradas
     assert montador.pedidos
-    assert all(e.outcome is None for e in entradas)
-    assert book.families[Family.RENDA].items
+    assert _entradas(book) == []
+    renda = book.families[Family.RENDA]
+    assert any(e.reason == f"perda máxima não calculada: {motivo}" for e in renda.exclusions)
 
 
 def test_erro_que_nao_e_do_dominio_nao_e_engolido() -> None:

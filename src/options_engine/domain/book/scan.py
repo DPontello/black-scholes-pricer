@@ -16,6 +16,7 @@ from options_engine.domain.book.model import (
     BookExclusion,
     BookLabel,
     BookLeg,
+    ShortLegRisk,
     passes_liquidity,
 )
 from options_engine.domain.book.presets import BookSettings
@@ -42,6 +43,7 @@ from options_engine.domain.simulation.probability import probability_of_profit
 from options_engine.domain.simulation.valuation import expiry_pnl, expiry_summary
 
 __all__ = [
+    "LegRisk",
     "Outcome",
     "PricedLeg",
     "ScannedExpiry",
@@ -50,8 +52,10 @@ __all__ = [
     "book_legs",
     "evaluate",
     "keeps_liquidity",
+    "nearest_short_leg",
     "price_leg",
     "scan_chain",
+    "short_leg_risk",
     "std_devs_to",
 ]
 
@@ -59,10 +63,41 @@ _BASE = DayCountConvention.BUSINESS_252
 
 
 @dataclass(frozen=True, slots=True)
+class LegRisk:
+    """O que a escolha da perna vendida mais perto precisa de cada perna; ``vol`` é a mesma da
+    probabilidade (a da série, senão a do smile)."""
+
+    symbol: str
+    strike: float
+    side: Side
+    exercise_probability: float
+    vol: float
+
+
+def nearest_short_leg(
+    legs: Iterable[LegRisk], spot: float, business_days: int
+) -> ShortLegRisk | None:
+    """A perna vendida com o strike mais perto do spot em log (a primeira que seria exercida),
+    com a distância em desvios-padrão; ``None`` sem perna vendida (decisão do autor, tarefa 2.2).
+    """
+    vendidas = [leg for leg in legs if leg.side is Side.SELL]
+    if not vendidas:
+        return None
+    perna = min(vendidas, key=lambda leg: (abs(log(leg.strike / spot)), leg.symbol))
+    distancia = std_devs_to(perna.strike, spot, perna.vol, business_days)
+    return ShortLegRisk(perna.symbol, perna.exercise_probability, distancia)
+
+
+@dataclass(frozen=True, slots=True)
 class ScannedSeries:
+    """``exercise_probability`` e ``vol``: do ``series_risk`` (risco-neutra; a vol da série,
+    senão a do smile)."""
+
     quote: OptionQuote
     delta: float
     implied_vol: float | None
+    exercise_probability: float
+    vol: float
 
     @property
     def symbol(self) -> str:
@@ -185,11 +220,31 @@ def _scan(
     if termos.option_type is OptionType.PUT and termos.exercise_style is ExerciseStyle.AMERICAN:
         return BookExclusion(quote.contract.symbol, "put americana não suportada (ADR-0002)")
     risco = series_risk(quote, smile, market)
-    if risco is None:
+    if risco is None or risco.vol is None:  # vol None só com tau 0, que o Book não varre
         return BookExclusion(
             quote.contract.symbol, "sem delta: sem vol implícita da série nem do smile"
         )
-    return ScannedSeries(quote, risco.delta, risco.implied_vol)
+    return ScannedSeries(
+        quote, risco.delta, risco.implied_vol, risco.exercise_probability, risco.vol
+    )
+
+
+def short_leg_risk(legs: Iterable[PricedLeg], expiry: ScannedExpiry) -> ShortLegRisk | None:
+    """A perna vendida mais perto do dinheiro de uma estrutura do Book (tarefa 2.2)."""
+    return nearest_short_leg(
+        (
+            LegRisk(
+                leg.series.symbol,
+                leg.series.strike,
+                leg.side,
+                leg.series.exercise_probability,
+                leg.series.vol,
+            )
+            for leg in legs
+        ),
+        expiry.market.spot,
+        expiry.business_days,
+    )
 
 
 def price_leg(

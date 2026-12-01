@@ -89,7 +89,8 @@ class CandidateLeg:
 
     ``delta`` e ``exercise_probability`` (N(d2) na call, N(-d2) na put —
     probabilidade RISCO-NEUTRA de exercício) com a vol da própria série,
-    senão a do smile; ``implied_vol`` é a da própria série (mid), se houver.
+    senão a do smile (``vol``, ``None`` só sem prazo); ``implied_vol`` é a da
+    própria série (mid), se houver.
     ``spread_pct`` = (ask - bid) / mid, só com book completo. ``volume`` é
     financeiro, na moeda do subjacente.
     """
@@ -107,6 +108,7 @@ class CandidateLeg:
     trades: int
     volume: float
     spread_pct: float | None
+    vol: float | None = None
 
     @property
     def approximation(self) -> PricingApproximation | None:

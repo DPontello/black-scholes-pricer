@@ -431,3 +431,69 @@ Implementação:
   `tests/application`, `tests/web` e `tests/adapters` (1816 passando); `tsc --noEmit` e os testes
   dos componentes, do Book e do Aprender (228 passando).
 - Não conferido no app real: o Book com os arquivos reais, num preset de 2 e de 3 vencimentos.
+
+### Tarefa 2.2 — risco ao lado do rendimento (decisões de 30/11)
+
+Branch `feat/book-risco-na-linha`, a partir da `development` (`a86dce6`, com a 2.1 mergeada pelo
+PR #25).
+
+- Ruling (autor, 30/11, sem perda máxima): o item cuja perda máxima não dá para calcular (a análise
+  do Montador falha: perna sem preço, vencimento fora do calendário) **sai do Book** e vai para
+  "Fora do book por dado ruim", com o motivo. Custo se errado: um item que talvez fosse bom some
+  até o dado voltar.
+- Ruling (autor, 30/11, qual perna): a probabilidade de exercício e a distância do strike em
+  desvios-padrão são da **perna vendida mais perto do dinheiro**, a primeira que seria exercida;
+  sem perna vendida, a linha diz "sem perna vendida". Custo se errado: no iron condor, só um dos
+  lados aparece na linha.
+
+Desenho proposto (rulings minhas, para o autor conferir):
+
+- Domínio: `BookItem` ganha `short_leg` (ticker, probabilidade de exercício e distância do strike
+  em desvios-padrão), `None` sem perna vendida. A perna é a vendida com o strike mais perto do spot
+  (menor |ln(K/S)|). A probabilidade é a N(d2) (N(-d2) na put) que o `series_risk` já calcula, com
+  a vol da série, senão a do smile; a distância é o `std_devs_to(strike, spot, a mesma vol, du)`.
+  Nas famílias que varrem a cadeia, o `ScannedSeries` passa a guardar essa probabilidade e a vol;
+  na Renda, o `CandidateLeg` passa a guardar a vol usada (a probabilidade já está lá).
+- Aplicação: no `BookService`, o item cuja análise falha (sem resultado no vencimento) vira uma
+  exclusão "perda máxima não calculada: <motivo>", em vez de entrar com "—".
+- Tela: na tabela, duas colunas depois de "Perde até": "Exercício" (a probabilidade, com o "?" da
+  probabilidade de exercício) e "Distância" (em desvios-padrão, com um "?" novo no glossário);
+  "sem perna vendida" quando não há. O cartão de destaque mostra os mesmos dois números.
+- Porquê: toda frase passa a citar a perda máxima ("perde até R$ X" ou "a perda não tem limite"),
+  ao lado do rendimento; nenhuma apresenta o rendimento maior sozinho como vantagem.
+- Rótulo: a probabilidade e a distância saem com o texto da tarefa 2.4 ainda por fazer; até lá,
+  o "?" leva ao glossário, que diz que é estimativa pelo modelo.
+
+Implementação (o autor aprovou o desenho em 30/11):
+
+- Domínio (`domain/book/`): `ShortLegRisk` (ticker, probabilidade, distância) e
+  `BookItem.short_leg`; em `scan.py`, `LegRisk`, `nearest_short_leg` (a vendida com o menor
+  |ln(K/S)|, distância por `std_devs_to`) e `short_leg_risk` para as famílias que varrem a
+  cadeia. O `ScannedSeries` guarda a probabilidade e a vol do `series_risk`; a
+  `CandidateLeg` da Renda guarda a vol (campo novo `vol`, opcional), e o spot vem dos
+  `underlyings` do ranking.
+- Ruling: com a mesma distância em reais, vale a distância em log (a call 33 está mais perto
+  que a put 27 com o ativo a 30). É a mesma medida dos desvios-padrão.
+- Porquê: a Renda diz "no pior caso, perde até R$ X" (a perda máxima bruta do pior cenário); a
+  Volatilidade, nas estruturas limitadas e nas compras, "perde até R$ X" (o strangle vendido já
+  dizia "a perda é ilimitada"); as Direcionais, "perde até R$ X" (a compra barata ganhou a métrica
+  de perda); a Proteção, "perde até R$ X", com a perda = (spot − piso) × ações + custo, nunca
+  abaixo de zero.
+- Serviço (`application/use_cases/book.py`): o item cuja análise falha vira a exclusão "perda
+  máxima não calculada: <motivo>" (o erro do Montador, ou "sem resultado no vencimento").
+- Ruling: sem Montador nenhum (só nos testes e no comando de linha) não há análise para falhar, e o
+  item segue sem resultado, como antes. Custo se errado: nenhum no app, que sempre tem o Montador.
+- API: `perna_vendida` em cada item (`ticker`, `prob_exercicio`, `prob_texto`, `desvios`,
+  `desvios_texto`), `null` sem perna vendida.
+- Tela: colunas "Exercício" e "Distância" depois de "Perde até", com o "?" do glossário; "sem perna
+  vendida" quando não há. O cartão de destaque mostra os dois números. Termo novo "Distância do
+  strike"; o "Probabilidade de exercício" diz onde aparece agora.
+- Testes: a regra da perna mais perto (4), um por família para a perna escolhida e outro para a
+  perda no porquê, o serviço com a análise que falha (o teste antigo "deixa o resultado vazio"
+  virou "tira o item do Book com o motivo"), a API e a tela (tabela e cartão, com e sem perna
+  vendida). O teste que contava 3 "?" no cartão passou a contar 5.
+- Checagens: ruff, ruff format, mypy, import-linter; pytest em `tests/book`, `tests/income`,
+  `tests/application`, `tests/web` e `tests/adapters` (1832 passando); `tsc --noEmit` e os testes
+  dos componentes, do Book e do Aprender (231 passando).
+- Não conferido no app real: o Book com os arquivos da B3 (a largura da tabela com as duas colunas
+  novas a 1366 px).

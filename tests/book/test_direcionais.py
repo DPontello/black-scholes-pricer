@@ -169,3 +169,21 @@ def test_visao_invalida() -> None:
         DirectionalView(" ", Direction.ALTA, 33.0, NOVEMBRO)
     with pytest.raises(InvalidDomainValueError):
         DirectionalView("PETR4", Direction.ALTA, 0.0, NOVEMBRO)
+
+
+def test_compra_sem_vendida_e_trava_com_a_vendida() -> None:
+    """Tarefa 2.2: a compra de opção barata não tem perna vendida; a trava com visão tem."""
+    assert all(i.short_leg is None for i in _baratas(VOL_BARATA).items)
+    travas = [i for i in _visao().items if len(i.legs) == 2]
+    assert travas
+    for trava in travas:
+        vendida = next(leg for leg in trava.legs if leg.side is Side.SELL)
+        assert trava.short_leg is not None and trava.short_leg.symbol == vendida.symbol
+
+
+def test_toda_frase_das_direcionais_cita_a_perda_maxima() -> None:
+    """Tarefa 2.2: a compra barata e a com visão dizem quanto podem perder."""
+    itens = [*_baratas(VOL_BARATA).items, *_visao().items]
+    assert itens
+    for item in itens:
+        assert "perde até <risco>" in item.render_reason(lambda m: f"<{m.key}>")

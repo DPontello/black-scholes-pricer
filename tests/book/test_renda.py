@@ -3,9 +3,10 @@
 from dataclasses import replace
 
 from options_engine.domain.analytics.volatility import vol_context
-from options_engine.domain.book.model import BookItem, BookLabel, BookStock, Metric
+from options_engine.domain.book.model import BookItem, BookLabel, BookStock, Metric, ShortLegRisk
 from options_engine.domain.book.presets import BookPreset, BookSettings
 from options_engine.domain.book.renda import renda_items
+from options_engine.domain.book.scan import std_devs_to
 from options_engine.domain.income.ranking import IncomeCandidate, IncomeRanking
 from options_engine.domain.model.chain import PriceQuality
 from options_engine.domain.model.enums import ExerciseStyle, OptionType, Side, StockOrigin
@@ -151,3 +152,28 @@ def test_vencimento_hoje_fica_fora_do_book() -> None:
         for c in r.ranked
     ]
     assert renda_items(replace(r, ranked=tuple(hoje)), MODERADO, {}).items == ()
+
+
+def test_renda_mostra_a_vendida_com_a_probabilidade_e_a_distancia() -> None:
+    """Tarefa 2.2: a perna vendida, a N(d2) do ranking e a distância pela mesma vol."""
+    r = ranking(cadeia_larga())
+    candidato = _do_ranking(r, "PETRK320")
+    item = _item(renda_items(r, MODERADO, {}).items, "PETRK320")
+    vendida = candidato.legs[0]
+    spot = next(u.spot for u in r.underlyings if u.symbol == "PETR4")
+    assert vendida.vol is not None
+    assert item.short_leg == ShortLegRisk(
+        "PETRK320",
+        vendida.exercise_probability,
+        std_devs_to(vendida.strike, spot, vendida.vol, candidato.metrics.business_days),
+    )
+
+
+def test_toda_frase_da_renda_cita_a_perda_maxima() -> None:
+    """Tarefa 2.2: o rendimento nunca aparece sozinho como vantagem."""
+    r = ranking(cadeia_larga())
+    for item in renda_items(r, MODERADO, {}).items:
+        candidato = _do_ranking(r, *(leg.symbol for leg in item.legs))
+        numeros = {m.key: m.value for m in item.metrics}
+        assert numeros["perda_max"] == -candidato.metrics.max_loss_per_position
+        assert "perde até <perda_max=" in item.render_reason(_texto)

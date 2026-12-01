@@ -54,6 +54,8 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
     "Critério",
     "Ganha até ?",
     "Perde até ?",
+    "Exercício ?",
+    "Distância ?",
     "Chance de lucro ?",
     "",
   ]);
@@ -61,6 +63,8 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
   expect(ajudas.map((link) => link.getAttribute("href"))).toEqual([
     "/aprender/termos#ganho-perda-maximos",
     "/aprender/termos#ganho-perda-maximos",
+    "/aprender/termos#probabilidade-de-exercicio",
+    "/aprender/termos#distancia-do-strike",
     "/aprender/termos#chance-de-lucro",
   ]);
   expect(celulas(linhas[1]!)).toEqual([
@@ -69,10 +73,13 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
     "12,4% anualizado líquido de custos",
     "R$ 350,11",
     "R$ 16.433,11",
+    "18,0%",
+    "1,02 desvios-padrão",
     "62,0%",
     "abrir",
   ]);
-  expect(celulas(linhas[2]!).slice(3, 6)).toEqual(["—", "—", "—"]);
+  expect(celulas(linhas[2]!).slice(3, 5)).toEqual(["—", "—"]);
+  expect(celulas(linhas[2]!)[7]).toBe("—");
 });
 
 test("vencimentos diferentes ficam em blocos, cada um com o cabeçalho do vencimento", () => {
@@ -88,6 +95,11 @@ test("vencimentos diferentes ficam em blocos, cada um com o cabeçalho do vencim
   ]);
   expect(linhas[1]?.textContent).toBe("Vencimento 19/11/2026 · 18 dias úteis");
   expect(linhas[3]?.textContent).toBe("Vencimento 17/12/2026 · 36 dias úteis");
+});
+
+test("sem perna vendida, a linha diz isso na coluna Exercício", () => {
+  montar(familia([itemCoberta({ perna_vendida: null })]));
+  expect(celulas(screen.getAllByRole("row")[1]!).slice(5, 7)).toEqual(["sem perna vendida", "—"]);
 });
 
 test("um vencimento só não ganha cabeçalho de bloco", () => {

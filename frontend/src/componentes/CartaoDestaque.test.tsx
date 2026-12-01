@@ -42,6 +42,13 @@ function itemBova(extra: Partial<ItemBook> = {}): ItemBook {
       acao: { lado: "compra", quantidade: 100, origem: "compra", preco: null },
       modelo: "venda_coberta",
     },
+    perna_vendida: {
+      ticker: "BOVAK168W1",
+      prob_exercicio: 0.35,
+      prob_texto: "35,0%",
+      desvios: 0.4,
+      desvios_texto: "0,40 desvios-padrão",
+    },
     ...extra,
   });
 }
@@ -90,6 +97,18 @@ test("mostra a família, a operação, o número grande, o resultado e o porquê
   expect(screen.getByRole("button", { name: "Abrir no montador" })).toBeTruthy();
 });
 
+test("o cartão mostra a probabilidade de exercício e a distância da perna vendida", () => {
+  montar();
+  expect(numero("exercício")).toBe("exercício 35,0%");
+  expect(numero("distância do strike")).toBe("distância do strike 0,40 desvios-padrão");
+});
+
+test("sem perna vendida, o cartão diz isso no lugar dos dois números", () => {
+  montar(itemBova({ perna_vendida: null }));
+  expect(numero("exercício")).toBe("exercício sem perna vendida");
+  expect(numero("distância do strike")).toBe("distância do strike —");
+});
+
 test("a ação da carteira entra como comprar da carteira", () => {
   montar(itemBova({ acao: { lado: "compra", quantidade: 100, origem: "carteira" } }));
   expect(screen.getByText("vender").parentElement?.textContent).toBe(
@@ -124,7 +143,8 @@ test("critério sem termo no glossário fica sem '?' no número grande", () => {
   const criterio = { ...itemBova().criterio, chave: "custo_mensal", rotulo: "custo mensal equivalente" };
   montar(itemBova({ criterio }));
   expect(screen.getByText("41,2%").parentElement?.textContent).toBe("41,2% custo mensal equivalente");
-  expect(screen.getAllByRole("link", { name: /^O que é/ })).toHaveLength(3);
+  // Os "?" dos números pequenos: ganha, perde, exercício, distância e chance de lucro.
+  expect(screen.getAllByRole("link", { name: /^O que é/ })).toHaveLength(5);
 });
 
 test("ganho sem limite diz sem limite", () => {

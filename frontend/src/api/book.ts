@@ -47,6 +47,17 @@ export type ItemBook = {
   rotulos: { chave: string; texto: string }[];
   pedido: PedidoAnalise;
   resultado: ResultadoBook | null;
+  perna_vendida: PernaVendida | null;
+};
+
+/** A perna vendida mais perto do dinheiro: probabilidade de exercício (pelo modelo) e distância
+ * do spot até o strike em desvios-padrão. `null` quando a estrutura não tem perna vendida. */
+export type PernaVendida = {
+  ticker: string;
+  prob_exercicio: number;
+  prob_texto: string;
+  desvios: number;
+  desvios_texto: string;
 };
 
 export type Exclusao = { simbolo: string; motivo: string };
