@@ -22,6 +22,7 @@ from options_engine.adapters.outbound.b3files.library import (
 from options_engine.adapters.outbound.clock import FixedClock
 from options_engine.adapters.outbound.cotahist.instruments import load_instruments
 from options_engine.domain.model.errors import InvalidDomainValueError
+from tests.adapters.b3files._posicoes import CABECALHO, arquivo_posicoes, linha_posicao
 from tests.adapters.cotahist._bvbg import acao, opcao, pacote, xml_cadastro
 from tests.adapters.cotahist._layout import CRLF, arquivo, registro
 from tests.data.cotahist.build_fixture import COTAHIST_NAME, INSTRUMENTS_NAME
@@ -54,6 +55,12 @@ def _cotahist_bytes() -> bytes:
 
 def _cadastro_bytes() -> bytes:
     return (FIXTURE / INSTRUMENTS_NAME).read_bytes()
+
+
+def _posicoes_bytes(*datas: str, encoding: str = "utf-8-sig", preambulo: bool = False) -> bytes:
+    linhas = [linha_posicao("PETRL300", data=d, oi="100") for d in datas]
+    titulo = ["Posições em Aberto — sintético"] if preambulo else []
+    return arquivo_posicoes(linhas, preambulo=titulo).encode(encoding)
 
 
 def test_importa_cotahist_txt_e_zip_e_o_cadastro(tmp_path: Path) -> None:
@@ -408,3 +415,65 @@ def test_frescor_com_cadastro_de_data_futura_conta_zero_dias(tmp_path: Path) -> 
     assert cadastro_freshness(lib, cal, date(2026, 10, 22)) == CadastroFreshness(
         date(2026, 10, 23), 0, False
     )
+
+
+def test_importa_posicoes_pelo_conteudo_com_a_maior_e_a_menor_data_do_arquivo(
+    tmp_path: Path,
+) -> None:
+    lib = _lib(tmp_path)
+    # O nome não diz nada: o tipo vem do cabeçalho.
+    guardado = lib.import_file("planilha.csv", _posicoes_bytes("2026-12-07", "2026-12-08"))
+    assert (guardado.kind, guardado.reference_date, guardado.first_date) == (
+        B3FileKind.POSICOES,
+        date(2026, 12, 8),
+        date(2026, 12, 7),
+    )
+    assert guardado.path == tmp_path / "mercado" / "posicoes" / "planilha.csv"
+    assert guardado.path.read_bytes() == _posicoes_bytes("2026-12-07", "2026-12-08")
+
+
+def test_posicoes_com_preambulo_e_cp1252_tambem_sao_reconhecidas(tmp_path: Path) -> None:
+    conteudo = _posicoes_bytes("2026-12-08", encoding="cp1252", preambulo=True)
+    guardado = _lib(tmp_path).import_file("DerivativesOpenPositionFile_20261208_1.csv", conteudo)
+    assert (guardado.kind, guardado.reference_date) == (B3FileKind.POSICOES, date(2026, 12, 8))
+
+
+def test_cadastro_com_coluna_de_data_nao_e_confundido_com_posicoes(tmp_path: Path) -> None:
+    conteudo = b"RptDt;TckrSymb;OptnStyle\n2026-12-08;PETRK300;AMER\n"
+    assert _lib(tmp_path).import_file("cadastro.csv", conteudo).kind is B3FileKind.CADASTRO
+
+
+def test_posicoes_com_cabecalho_e_sem_linhas_e_recusada_e_nada_fica_gravado(
+    tmp_path: Path,
+) -> None:
+    conteudo = (CABECALHO + "\r\n").encode()
+    with pytest.raises(B3FileRejectedError, match="Posições em Aberto") as excecao:
+        _lib(tmp_path).import_file("vazio.csv", conteudo)
+    assert "nenhuma linha" in str(excecao.value)
+    assert "Nada foi guardado" in str(excecao.value)
+    assert str(tmp_path) not in str(excecao.value)
+    assert not _arquivos(tmp_path / "mercado")
+
+
+def test_recusa_de_tipo_desconhecido_cita_o_arquivo_de_posicoes_em_aberto(tmp_path: Path) -> None:
+    with pytest.raises(B3FileRejectedError, match="tipo de arquivo não reconhecido") as excecao:
+        _lib(tmp_path).import_file("nota.pdf", b"%PDF-1.4 ...")
+    assert "Posições em Aberto" in str(excecao.value)
+
+
+def test_latest_positions_e_o_de_data_mais_recente_e_positions_files_vem_em_ordem(
+    tmp_path: Path,
+) -> None:
+    lib = _lib(tmp_path)
+    assert (lib.latest_positions(), lib.positions_files()) == (None, ())
+    lib.import_file("B.csv", _posicoes_bytes("2026-12-08"))
+    lib.import_file("A.csv", _posicoes_bytes("2026-12-04"))
+    lib.import_file("C.csv", _posicoes_bytes("2026-12-07"))
+    cadastro = lib.import_file(INSTRUMENTS_NAME, _cadastro_bytes())
+    ordenados = lib.positions_files()
+    assert [f.name for f in ordenados] == ["A.csv", "C.csv", "B.csv"]  # do mais antigo ao mais novo
+    assert lib.latest_positions() == ordenados[-1]
+    assert lib.latest_cadastro() == cadastro  # um tipo não invade o outro
+    assert lib.cotahist_paths() == ()
+    reaberta = B3FileLibrary(tmp_path / "mercado", FixedClock(_AGORA))
+    assert reaberta.positions_files() == ordenados  # o tipo sobrevive ao índice em disco

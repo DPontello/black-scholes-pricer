@@ -21,6 +21,7 @@ const LINK_CADASTRO =
 const TIPOS: Record<ArquivoB3["tipo"], string> = {
   cotahist: "COTAHIST (histórico)",
   cadastro: "Cadastro de Instrumentos",
+  posicoes: "Posições em Aberto",
 };
 
 type Pregao = { data: string; diasUteis: number | null; velho: boolean };

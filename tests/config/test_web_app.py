@@ -28,6 +28,7 @@ from options_engine.config.web_app import (
     build_web_app,
 )
 from tests.adapters._mercado import FIXTURE, biblioteca, cadastro_com_objetos, relogio
+from tests.adapters.b3files._posicoes import arquivo_posicoes, linha_posicao
 from tests.data.cotahist.build_fixture import INSTRUMENTS_NAME, NOVEMBRO, REFERENCE_SESSION
 
 CALENDARIO = StaticHolidayCalendar.from_packaged_data()
@@ -352,6 +353,66 @@ def test_book_do_app_usa_o_fim_de_dia_e_o_historico_da_biblioteca(tmp_path: Path
     itens = [i for familia in corpo["familias"].values() for i in familia["itens"]]
     assert any(i["resultado"] is not None for i in itens)
     assert (tmp_path / "config" / MARKET_DIR_NAME / "vol_history.sqlite").exists()
+
+
+def test_posicionamento_do_app_junta_o_arquivo_de_posicoes_e_a_cadeia_de_fim_de_dia(
+    tmp_path: Path,
+) -> None:
+    lib = biblioteca(tmp_path / "config" / MARKET_DIR_NAME, cadastro=cadastro_com_objetos())
+    dia = REFERENCE_SESSION.isoformat()
+    lib.import_file(
+        "DerivativesOpenPositionFile_20261023_1.csv",
+        arquivo_posicoes(
+            linha_posicao(ticker, data=dia, oi=oi)
+            for ticker, oi in (
+                ("PETRK300", "800"),
+                ("PETRK310", "400"),
+                ("PETRW280", "300"),
+                ("PETRW290", "500"),
+                ("PETRW300", "600"),
+            )
+        ).encode("utf-8-sig"),
+    )
+    pasta = tmp_path / "perfil-hugo"
+    pasta.mkdir()
+    with _app(tmp_path / "config") as cliente:
+        assert cliente.post("/api/perfis", json={"nome": "Hugo", "pasta": str(pasta)}).is_success
+        assert cliente.post("/api/perfis/Hugo/abrir", json={"forcar": False}).is_success
+        r = cliente.get("/api/mercado/posicionamento/PETR4")
+    assert r.status_code == 200, r.json()
+    corpo = r.json()
+    assert (corpo["motivo"], corpo["pregao_posicoes"], corpo["pregao_cadeia"]) == (
+        None,
+        dia,
+        dia,
+    )
+    assert corpo["vencimento"] == NOVEMBRO.isoformat()
+    assert corpo["oi"]["calls"] == 1200 and corpo["oi"]["puts"] == 1400
+    assert corpo["gex"] is not None and corpo["gex_motivo"] is None
+
+
+def test_posicionamento_do_app_sem_arquivo_de_posicoes_diz_por_que(tmp_path: Path) -> None:
+    biblioteca(tmp_path / "config" / MARKET_DIR_NAME, cadastro=cadastro_com_objetos())
+    with _app(tmp_path / "config") as cliente:
+        corpo = cliente.get("/api/mercado/posicionamento/PETR4").json()
+    assert corpo["motivo"] == "sem arquivo de Posições em Aberto importado"
+    assert corpo["oi"] is None and corpo["gex"] is None
+
+
+def test_posicionamento_do_app_sem_perfil_aberto_so_tira_o_gex(tmp_path: Path) -> None:
+    # O CDI do GEX é o do perfil: sem perfil, o OI sai e o GEX diz por quê (nunca um erro).
+    lib = biblioteca(tmp_path / "config" / MARKET_DIR_NAME, cadastro=cadastro_com_objetos())
+    dia = REFERENCE_SESSION.isoformat()
+    lib.import_file(
+        "DerivativesOpenPositionFile_20261023_1.csv",
+        arquivo_posicoes([linha_posicao("PETRK300", data=dia, oi="800")]).encode("utf-8-sig"),
+    )
+    with _app(tmp_path / "config") as cliente:
+        r = cliente.get("/api/mercado/posicionamento/PETR4")
+    assert r.status_code == 200
+    corpo = r.json()
+    assert corpo["oi"]["calls"] == 800
+    assert corpo["gex"] is None and "perfil" in corpo["gex_motivo"]
 
 
 def test_alertas_e_rolagem_do_app_montados(tmp_path: Path) -> None:

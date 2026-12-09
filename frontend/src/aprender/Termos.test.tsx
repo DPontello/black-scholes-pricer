@@ -50,6 +50,13 @@ const IDS = [
   "distancia-do-strike",
   "empate",
   "ganho-perda-maximos",
+  "open-interest",
+  "cobertas-travadas-descobertas",
+  "max-pain",
+  "gex",
+  "gamma-flip",
+  "call-wall",
+  "put-wall",
 ];
 
 function Sonda() {
@@ -152,7 +159,8 @@ test("um # que não existe mostra a lista inteira, sem erro", () => {
 
 test("um link para outro termo leva a ele e limpa a busca, para ele aparecer", () => {
   montar("/aprender/termos");
-  fireEvent.change(busca(), { target: { value: "gamma" } });
+  // "gamma" sozinho acha também o Gamma Flip e o GEX, que citam o gamma.
+  fireEvent.change(busca(), { target: { value: "delta muda quando" } });
   expect(titulos()).toEqual(["Gamma"]);
   fireEvent.click(screen.getByRole("link", { name: "delta" }));
   expect(screen.getByTestId("endereco").textContent).toBe("/aprender/termos#delta");

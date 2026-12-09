@@ -27,6 +27,7 @@ from options_engine.domain.model.market import MarketSnapshot
 from options_engine.domain.model.profile import Profile, ProfileEntry
 from options_engine.domain.model.quotes import DataSource, UnderlyingQuote
 from options_engine.domain.portfolio.model import Operation
+from options_engine.domain.positioning.model import SeriesPosition
 
 __all__ = [
     "CadastroFreshness",
@@ -35,9 +36,11 @@ __all__ = [
     "LiveFeedPort",
     "MarketDataPort",
     "MarketPort",
+    "OpenPositionsPort",
     "OperationRepository",
     "OptionChainPort",
     "OptionQuotePort",
+    "PositionsSnapshot",
     "ProfileRepository",
     "QuoteBoardPort",
     "RandomSource",
@@ -314,3 +317,36 @@ class VolHistoryPort(Protocol):
     recente; ou o motivo (``str``) de não haver histórico: sem COTAHIST, ativo desconhecido."""
 
     def history(self, symbol: str) -> tuple[DailyVol, ...] | str: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PositionsSnapshot:
+    """As posições em aberto de um ativo no último arquivo da B3 e no anterior.
+
+    ``previous_date`` e ``previous`` ficam vazios sem arquivo anterior (ou sem séries do ativo
+    nele). ``reasons`` diz, em texto curto, o que ficou fora da leitura (séries fora do cadastro,
+    arquivo anterior que não abriu).
+    """
+
+    report_date: date
+    positions: tuple[SeriesPosition, ...]
+    previous_date: date | None
+    previous: tuple[SeriesPosition, ...]
+    reasons: tuple[str, ...]
+
+
+@runtime_checkable
+class OpenPositionsPort(Protocol):
+    """Posições em Aberto das séries de um ativo (arquivo da B3 importado à mão, ADR-0006).
+
+    Contrato:
+
+    1. devolve o ``PositionsSnapshot`` do ÚLTIMO arquivo (pelo ``RptDt`` dele), com só as séries
+       do ativo e de vencimento >= ``report_date``; o anterior (``previous``) é o de pregão
+       anterior mais recente, sob a mesma regra;
+    2. lado ou quantidade que o arquivo não traz é ``None``, nunca ``0`` (``SeriesPosition``);
+    3. consulta, não comando: o motivo (``str``) de não haver posições (sem arquivo, sem cadastro,
+       arquivo ilegível, nenhuma série do ativo) é valor de retorno, nunca exceção.
+    """
+
+    def latest(self, underlying: str) -> PositionsSnapshot | str: ...

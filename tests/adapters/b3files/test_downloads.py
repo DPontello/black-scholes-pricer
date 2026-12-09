@@ -7,6 +7,7 @@ from pathlib import Path
 from options_engine.adapters.outbound.b3files.downloads import DownloadsImporter
 from options_engine.adapters.outbound.b3files.library import B3FileKind, B3FileLibrary
 from tests.adapters._mercado import AGORA, FIXTURE, relogio
+from tests.adapters.b3files._posicoes import arquivo_posicoes, linha_posicao
 from tests.adapters.cotahist._bvbg import acao, pacote, xml_cadastro
 from tests.data.cotahist.build_fixture import COTAHIST_NAME, INSTRUMENTS_NAME
 
@@ -50,6 +51,18 @@ def test_pesquisa_pregao_baixado_entra_como_cadastro(tmp_path: Path) -> None:
     assert {e.nome for e in eventos} == {"pesquisa-pregao.zip", "pesquisa-pregao (1).zip"}
     assert all(e.importado and "pregão de 03/11/2026" in e.detalhe for e in eventos)
     assert {f.kind for f in lib.files()} == {B3FileKind.CADASTRO}
+
+
+def test_posicoes_em_aberto_baixadas_entram_como_posicoes(tmp_path: Path) -> None:
+    importador, lib, downloads = _montar(tmp_path)
+    nome = "DerivativesOpenPositionFile_20261208_1.csv"
+    (downloads / nome).write_bytes(arquivo_posicoes([linha_posicao("PETRL300", oi="100")]).encode())
+    os.utime(downloads / nome, (_DEPOIS, _DEPOIS))
+    importador.scan()
+    (evento,) = importador.scan()
+    assert (evento.nome, evento.importado) == (nome, True)
+    assert evento.detalhe == "Posições em Aberto, pregão de 08/12/2026"
+    assert [f.kind for f in lib.files()] == [B3FileKind.POSICOES]
 
 
 def test_ignora_o_que_nao_tem_nome_de_arquivo_da_b3(tmp_path: Path) -> None:

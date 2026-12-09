@@ -34,6 +34,8 @@ from options_engine.application.ports.inbound import (
     MarketAnalysisUseCase,
     MarketStatus,
     MarketViewUseCase,
+    PositioningUseCase,
+    PositioningView,
     ProfileUseCase,
     WatchRow,
 )
@@ -146,6 +148,140 @@ def _analise_out(analise: MarketAnalysis) -> AnaliseMercadoOut:
             TermoOut(vencimento=t.expiry, dias_uteis=t.business_days, iv=t.vol)
             for t in analise.term_structure
         ],
+    )
+
+
+class OiOut(BaseModel):
+    calls: int
+    puts: int
+    cobertas: int | None
+    travadas: int | None
+    descobertas: int | None
+
+
+class OiStrikeOut(BaseModel):
+    strike: float
+    calls: int
+    puts: int
+
+
+class PagamentoOut(BaseModel):
+    preco: float
+    valor: float
+
+
+class MaxPainOut(BaseModel):
+    strike: float
+    zona: list[float]
+    pagamento: list[PagamentoOut]
+
+
+class VariacaoOiOut(BaseModel):
+    ticker: str
+    tipo: str
+    strike: float
+    vencimento: date
+    oi: int
+    variacao: int
+
+
+class GexStrikeOut(BaseModel):
+    strike: float
+    calls: float
+    puts: float
+    total: float
+
+
+class GexOut(BaseModel):
+    total: float
+    convencao: str
+    regime: str
+    por_strike: list[GexStrikeOut]
+    call_wall: float | None
+    put_wall: float | None
+    flip: float | None
+    metodo_flip: str
+
+
+class PosicionamentoOut(BaseModel):
+    """OI do arquivo de posições (um vencimento) e o GEX do mesmo pregão; ``convencao`` e
+    ``metodo_flip`` são o ``.value`` dos enums do domínio, para a tela rotular o GEX."""
+
+    ativo: str
+    pregao_posicoes: date | None
+    pregao_anterior: date | None
+    pregao_cadeia: date | None
+    spot: float | None
+    motivo: str | None
+    vencimentos: list[date]
+    vencimento: date | None
+    oi: OiOut | None
+    oi_por_strike: list[OiStrikeOut]
+    max_pain: MaxPainOut | None
+    maiores_variacoes: list[VariacaoOiOut]
+    gex: GexOut | None
+    gex_motivo: str | None
+    avisos: list[str]
+
+
+def _posicionamento_out(view: PositioningView) -> PosicionamentoOut:
+    oi, max_pain, gex = view.oi, view.max_pain, view.gex
+    return PosicionamentoOut(
+        ativo=view.symbol,
+        pregao_posicoes=view.report_date,
+        pregao_anterior=view.previous_date,
+        pregao_cadeia=view.chain_session,
+        spot=view.spot,
+        motivo=view.reason,
+        vencimentos=list(view.expiries),
+        vencimento=view.expiry,
+        oi=None
+        if oi is None
+        else OiOut(
+            calls=oi.calls,
+            puts=oi.puts,
+            cobertas=oi.covered,
+            travadas=oi.blocked,
+            descobertas=oi.uncovered,
+        ),
+        oi_por_strike=[
+            OiStrikeOut(strike=s.strike, calls=s.call_oi, puts=s.put_oi) for s in view.oi_by_strike
+        ],
+        max_pain=None
+        if max_pain is None
+        else MaxPainOut(
+            strike=max_pain.strike,
+            zona=list(max_pain.zone),
+            pagamento=[PagamentoOut(preco=p, valor=v) for p, v in max_pain.payout_by_price],
+        ),
+        maiores_variacoes=[
+            VariacaoOiOut(
+                ticker=c.symbol,
+                tipo=c.option_type.value,
+                strike=c.strike,
+                vencimento=c.expiry,
+                oi=c.open_interest,
+                variacao=c.change,
+            )
+            for c in view.top_changes
+        ],
+        gex=None
+        if gex is None
+        else GexOut(
+            total=gex.total,
+            convencao=gex.convention.value,
+            regime=gex.regime,
+            por_strike=[
+                GexStrikeOut(strike=s.strike, calls=s.call_gex, puts=s.put_gex, total=s.total)
+                for s in gex.by_strike
+            ],
+            call_wall=gex.call_wall,
+            put_wall=gex.put_wall,
+            flip=gex.flip,
+            metodo_flip=gex.flip_method.value,
+        ),
+        gex_motivo=view.gex_reason,
+        avisos=list(view.warnings),
     )
 
 
@@ -345,6 +481,7 @@ def router_mercado(
     analysis: MarketAnalysisUseCase | None = None,
     alerts: AlertUseCase | None = None,
     listed: Listed = sem_cadastro,
+    positioning: PositioningUseCase | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api", tags=["mercado"])
 
@@ -370,6 +507,13 @@ def router_mercado(
         @router.get("/mercado/analise/{ativo}")
         def analise(ativo: str) -> AnaliseMercadoOut:
             return _analise_out(analysis.analysis(normalize_ticker(ativo)))
+
+    if positioning is not None:
+
+        @router.get("/mercado/posicionamento/{ativo}")
+        def posicionamento(ativo: str, vencimento: date | None = None) -> PosicionamentoOut:
+            view = positioning.positioning(normalize_ticker(ativo), vencimento)
+            return _posicionamento_out(view)
 
     @router.websocket("/ao-vivo")
     async def ao_vivo(websocket: WebSocket) -> None:

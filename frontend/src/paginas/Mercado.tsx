@@ -5,6 +5,7 @@ import type { EstadoAoVivo, SeguirCadeia } from "../api/aoVivo";
 import { definirAtivos, ErroApi, type Perfil } from "../api/cliente";
 import { AnaliseAtivo } from "../componentes/AnaliseAtivo";
 import { ListaAtivos } from "../componentes/ListaAtivos";
+import { Posicionamento } from "../componentes/Posicionamento";
 import { TabelaCadeia } from "../componentes/TabelaCadeia";
 
 type Props = {
@@ -17,7 +18,7 @@ export function Mercado({ aoVivo, seguirCadeia, onPerfil }: Props) {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [vencimentos, setVencimentos] = useState<string[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aba, setAba] = useState<"cadeia" | "analise">("cadeia");
+  const [aba, setAba] = useState<"cadeia" | "analise" | "posicionamento">("cadeia");
 
   // Só assina a cadeia com a tela aberta: os termos do Tryd vedam "flood".
   useEffect(() => {
@@ -77,10 +78,20 @@ export function Mercado({ aoVivo, seguirCadeia, onPerfil }: Props) {
           >
             Análise
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={aba === "posicionamento"}
+            onClick={() => setAba("posicionamento")}
+          >
+            Posicionamento
+          </button>
         </div>
       )}
       {selecionado !== null && aba === "analise" ? (
         <AnaliseAtivo ativo={selecionado} />
+      ) : selecionado !== null && aba === "posicionamento" ? (
+        <Posicionamento ativo={selecionado} />
       ) : (
         <TabelaCadeia
           ativo={selecionado}

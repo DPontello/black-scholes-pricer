@@ -382,6 +382,71 @@ export const TERMOS: TermoGlossario[] = [
       "Na venda coberta do exemplo do Aprender, o ganho máximo é R$ 314,00 e a perda máxima é R$ 4.886,00.",
     onde: "Nos cartões e na tabela do Book (ganha até e perde até) e no Montador.",
   },
+  {
+    id: "open-interest",
+    titulo: "Open Interest (OI)",
+    texto:
+      "A quantidade de opções que ainda estão em aberto: foram negociadas e ainda não foram encerradas nem venceram. Não é o volume do dia, que conta os negócios; o OI conta o que continua de pé. Cada opção vale por uma ação. O app lê o OI do arquivo de Posições em Aberto da B3, que traz um pregão por arquivo, e mostra o OI das [calls](call) e das [puts](put) em cada [strike](strike) do [vencimento](vencimento) escolhido.",
+    exemplo:
+      "Uma call com OI de 12.000 tem 12.000 opções em aberto; se o OI dela era 10.000 no pregão anterior, a variação é de +2.000.",
+    onde:
+      "Na aba Posicionamento do Mercado: nos cartões, no gráfico OI por strike e na tabela de maiores variações.",
+  },
+  {
+    id: "cobertas-travadas-descobertas",
+    titulo: "Coberta, travada e descoberta",
+    texto:
+      "Como a B3 separa as opções vendidas em aberto, pela garantia que sustenta cada posição. Coberta: quem vendeu tem a ação, ou outra garantia, para entregar. Travada: a posição está bloqueada como garantia de outra, como numa trava. Descoberta: sem essa garantia; quem vendeu só deposita margem, e o risco é maior. O app mostra os números como a B3 informa; quando o arquivo não traz a divisão, aparece \"—\".",
+    exemplo:
+      "Num vencimento com 100.000 opções em aberto, a B3 pode informar 60.000 cobertas, 10.000 travadas e 30.000 descobertas.",
+    onde: "Nos cartões Cobertas, Travadas e Descobertas da aba Posicionamento do Mercado.",
+  },
+  {
+    id: "max-pain",
+    titulo: "Max Pain",
+    texto:
+      "O preço do ativo, no [vencimento](vencimento), em que o total pago a quem tem opções seria o menor. O app testa cada [strike](strike) com o [OI](open-interest) das [calls](call) e das [puts](put): cada call paga o quanto o ativo passa do strike dela e cada put paga o quanto ele fica abaixo do strike dela. É uma leitura de onde as opções custam menos para quem as vendeu, não uma previsão: o preço não é obrigado a ir para lá. Se mais de um strike empata, o cartão mostra a zona de empate.",
+    exemplo:
+      "Se o menor pagamento total sai com o ativo a R$ 165,00 no vencimento, o Max Pain é R$ 165,00.",
+    onde: "No cartão Max Pain e no gráfico OI por strike, na aba Posicionamento do Mercado.",
+  },
+  {
+    id: "gex",
+    titulo: "GEX (exposição ao gama)",
+    texto:
+      "Uma estimativa, em reais, de quanto os formadores de mercado (os dealers) teriam de comprar ou vender do ativo para se proteger quando o preço anda 1%. Cada série entra com o [gamma](gamma), o [OI](open-interest) e o preço do ativo ao quadrado. O sinal depende de uma premissa sobre quem está de que lado: o app usa dealers comprados em calls e vendidos em puts (as calls somam, as puts subtraem), e a convenção usada aparece na tela. GEX total positivo é o regime estabilizador: os dealers tendem a vender quando o ativo sobe e a comprar quando cai, o que segura o preço. GEX negativo é o regime amplificador: tendem a comprar quando sobe e a vender quando cai, o que aumenta os movimentos. É um modelo com premissas, não uma previsão. O total e o regime somam todos os vencimentos; o gráfico por strike mostra só o [vencimento](vencimento) escolhido.",
+    exemplo:
+      "Um GEX total de R$ 40 mi, positivo, é regime estabilizador; um de R$ -69 mi, negativo, é regime amplificador.",
+    onde:
+      "Nos cartões GEX total e Regime do GEX e no gráfico GEX por strike, na aba Posicionamento do Mercado. Usa a cadeia de fim de dia do mesmo pregão do arquivo de posições.",
+  },
+  {
+    id: "gamma-flip",
+    titulo: "Gamma Flip",
+    texto:
+      "O preço do ativo em que o [GEX](gex) total troca de sinal: de um lado dele o GEX é positivo (estabilizador) e do outro, negativo (amplificador). O app reavalia o gamma de todas as séries numa grade de preços do ativo e procura onde o total cruza o zero. Se o total não cruza o zero na faixa testada, aparece \"—\": o app não inventa um valor. Não precisa ser um [strike](strike): pode cair entre dois.",
+    exemplo:
+      "Com o ativo a R$ 165,09 e o Gamma Flip em R$ 166,16, o ativo está um pouco abaixo do preço em que o GEX muda de sinal.",
+    onde: "No cartão Gamma Flip e no gráfico GEX por strike, na aba Posicionamento do Mercado.",
+  },
+  {
+    id: "call-wall",
+    titulo: "Call Wall",
+    texto:
+      "O [strike](strike) com o maior [GEX](gex) de [calls](call), entre os que estão no preço do ativo ou acima dele, no [vencimento](vencimento) escolhido. É onde há mais posição concentrada em calls, e costuma ser lido como um possível teto de preço. É uma leitura, não uma barreira garantida: o preço pode passar por ela.",
+    exemplo:
+      "Com o ativo a R$ 165,09 e Call Wall em R$ 175,00, o mercado tem muita posição em calls de R$ 175,00.",
+    onde: "No cartão Call Wall e no gráfico GEX por strike, na aba Posicionamento do Mercado.",
+  },
+  {
+    id: "put-wall",
+    titulo: "Put Wall",
+    texto:
+      "O [strike](strike) com o maior GEX de [puts](put), em módulo, entre os que estão no preço do ativo ou abaixo dele, no [vencimento](vencimento) escolhido. É onde há mais posição concentrada em puts, e costuma ser lido como um possível piso de preço. É uma leitura, não uma barreira garantida: o preço pode passar por ela.",
+    exemplo:
+      "Com o ativo a R$ 165,09 e Put Wall em R$ 158,00, o mercado tem muita posição em puts de R$ 158,00.",
+    onde: "No cartão Put Wall e no gráfico GEX por strike, na aba Posicionamento do Mercado.",
+  },
 ];
 
 export function termoPorId(id: string): TermoGlossario | undefined {

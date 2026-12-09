@@ -31,7 +31,7 @@ export type Perfil = {
 };
 
 export type ArquivoB3 = {
-  tipo: "cotahist" | "cadastro";
+  tipo: "cotahist" | "cadastro" | "posicoes";
   nome: string;
   data: string | null;
   importado_em?: string;

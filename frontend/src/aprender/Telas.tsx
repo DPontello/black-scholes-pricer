@@ -7,7 +7,7 @@ export const TELAS: Tela[] = [
   {
     titulo: "Mercado",
     texto:
-      "A lista dos seus ativos com a cotação e, ao escolher um, a cadeia de opções: [calls](call) à esquerda, [puts](put) à direita e o [strike](strike) no meio, com compra, venda, último, [IV](iv), [delta](delta) e [negócios](negocios). A aba Análise mostra a [IV 30](iv-30) contra a [HV 21](hv-21) no último ano, o [IV rank](iv-rank), o [percentil](percentil), o smile de cada vencimento e a estrutura a termo.",
+      "A lista dos seus ativos com a cotação e, ao escolher um, a cadeia de opções: [calls](call) à esquerda, [puts](put) à direita e o [strike](strike) no meio, com compra, venda, último, [IV](iv), [delta](delta) e [negócios](negocios). A aba Análise mostra a [IV 30](iv-30) contra a [HV 21](hv-21) no último ano, o [IV rank](iv-rank), o [percentil](percentil), o smile de cada vencimento e a estrutura a termo. A aba Posicionamento mostra, pelo arquivo de Posições em Aberto da B3, o [Open Interest](open-interest) por strike, o [Max Pain](max-pain), o [GEX](gex), o [Gamma Flip](gamma-flip), a [Call Wall](call-wall) e a [Put Wall](put-wall).",
   },
   {
     titulo: "Montador",

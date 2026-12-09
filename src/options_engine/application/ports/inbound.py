@@ -40,6 +40,9 @@ from options_engine.domain.model.results import Greeks, PayoffProfile, PricingRe
 from options_engine.domain.model.scenarios import SpotAxis, StressScenario, StressTestReport
 from options_engine.domain.model.strategy import Strategy
 from options_engine.domain.model.templates import Template
+from options_engine.domain.positioning.gex import FlipMethod, GexConvention, StrikeGex
+from options_engine.domain.positioning.max_pain import MaxPain
+from options_engine.domain.positioning.open_interest import StrikeOI
 from options_engine.domain.pricing.smile import SmilePoint
 from options_engine.domain.simulation.valuation import ScenarioMatrix
 
@@ -56,11 +59,16 @@ __all__ = [
     "ExpiryOption",
     "ExpiryPoint",
     "ExpiryResult",
+    "GexView",
     "LegPriceOrigin",
     "MarketAnalysis",
     "MarketAnalysisUseCase",
     "MarketStatus",
     "MarketViewUseCase",
+    "OiChange",
+    "OiSummary",
+    "PositioningUseCase",
+    "PositioningView",
     "PriceOptionCommand",
     "PriceOptionUseCase",
     "ProfileUseCase",
@@ -484,3 +492,79 @@ class MarketAnalysis:
 @runtime_checkable
 class MarketAnalysisUseCase(Protocol):
     def analysis(self, symbol: str) -> MarketAnalysis: ...
+
+
+@dataclass(frozen=True, slots=True)
+class OiSummary:
+    """OI do vencimento: calls e puts, e a posição coberta, travada e descoberta quando o arquivo
+    traz a coluna (a soma das séries que a têm; ``None`` quando nenhuma tem)."""
+
+    calls: int
+    puts: int
+    covered: int | None
+    blocked: int | None
+    uncovered: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class OiChange:
+    """Variação do OI de uma série contra o arquivo anterior; ``open_interest`` é o de hoje (0 na
+    série que saiu do arquivo)."""
+
+    symbol: str
+    option_type: OptionType
+    strike: float
+    expiry: date
+    open_interest: int
+    change: int
+
+
+@dataclass(frozen=True, slots=True)
+class GexView:
+    """GEX em reais por 1% de movimento do ativo, no pregão do arquivo de posições.
+
+    ``total`` e ``flip`` somam todos os vencimentos; ``by_strike`` e as Walls são do vencimento
+    escolhido. ``regime``: ``"estabilizador"`` (``total`` > 0) ou ``"amplificador"``. A convenção
+    de sinal e o método do Flip são parâmetros do serviço e voltam aqui para a tela rotulá-los.
+    """
+
+    total: float
+    convention: GexConvention
+    regime: str
+    by_strike: tuple[StrikeGex, ...]
+    call_wall: float | None
+    put_wall: float | None
+    flip: float | None
+    flip_method: FlipMethod
+
+
+@dataclass(frozen=True, slots=True)
+class PositioningView:
+    """A aba Posicionamento de um ativo: o último arquivo de Posições em Aberto, de UM vencimento.
+
+    Sem posições, ``reason`` diz por quê e o resto fica vazio. ``gex`` só sai quando a cadeia de
+    fim de dia é do mesmo pregão do arquivo (``report_date``); senão ``gex_reason`` diz por quê,
+    e ``spot`` (o da cadeia) também fica ``None``: spot de outro dia nunca acompanha o OI do dia.
+    ``expiries`` são os vencimentos com OI e ``warnings`` o que ficou fora das contas.
+    """
+
+    symbol: str
+    report_date: date | None
+    previous_date: date | None
+    chain_session: date | None
+    spot: float | None
+    reason: str | None
+    expiries: tuple[date, ...]
+    expiry: date | None
+    oi: OiSummary | None
+    oi_by_strike: tuple[StrikeOI, ...]
+    max_pain: MaxPain | None
+    top_changes: tuple[OiChange, ...]
+    gex: GexView | None
+    gex_reason: str | None
+    warnings: tuple[str, ...]
+
+
+@runtime_checkable
+class PositioningUseCase(Protocol):
+    def positioning(self, symbol: str, expiry: date | None = None) -> PositioningView: ...

@@ -8,8 +8,8 @@ ignorado, e o arquivo apagado à mão some da biblioteca.
 
 O tipo vem do CONTEÚDO, nunca do nome nem da extensão: o usuário (pouco
 técnico) arrasta o que baixou, e a recusa de arquivo errado tem que ser clara.
-O arquivo é validado por inteiro (``cotahist_sessions`` / ``load_instruments``)
-num diretório temporário ANTES de tocar em ``root``: o que é recusado não
+O arquivo é validado por inteiro (``cotahist_sessions`` / ``load_instruments`` /
+``load_open_positions``) num diretório temporário ANTES de tocar em ``root``: o que é recusado não
 deixa arquivo, pasta de tipo nem entrada no índice.
 
 O nome do arquivo é dado externo (vem da requisição): só entra como nome-base
@@ -33,6 +33,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Final
 
+from options_engine.adapters.outbound.b3files.open_positions import (
+    has_open_positions_header,
+    load_open_positions,
+)
 from options_engine.adapters.outbound.cotahist.errors import SourceFileError
 from options_engine.adapters.outbound.cotahist.instruments import load_instruments
 from options_engine.adapters.outbound.cotahist.instruments_xml import (
@@ -70,6 +74,7 @@ _DATE_IN_NAME: Final = re.compile(r"_(\d{8})(?!\d)")
 class B3FileKind(Enum):
     COTAHIST = "cotahist"
     CADASTRO = "cadastro"
+    POSICOES = "posicoes"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +84,9 @@ class ImportedFile:
     COTAHIST: ``reference_date`` é o maior pregão do arquivo e ``first_date``
     o menor (a faixa que a biblioteca cobre). CADASTRO: ``reference_date`` é
     o ``_AAAAMMDD`` do nome (``None`` se não houver), ou a data do XML no
-    ``pesquisa-pregao.zip``, e ``first_date`` é ``None``.
+    ``pesquisa-pregao.zip``, e ``first_date`` é ``None``. POSICOES (Posições
+    em Aberto): ``reference_date`` é o maior ``RptDt`` do arquivo e
+    ``first_date`` o menor.
     """
 
     kind: B3FileKind
@@ -120,8 +127,9 @@ class B3FileLibrary:
         if kind is None:
             raise B3FileRejectedError(
                 f"O arquivo '{nome}' foi recusado: tipo de arquivo não reconhecido. "
-                "Arraste o COTAHIST (.zip ou .txt) ou o Cadastro de Instrumentos (.csv ou o "
-                "pesquisa-pregao.zip) baixados do site da B3. Nada foi guardado."
+                "Arraste o COTAHIST (.zip ou .txt), o Cadastro de Instrumentos (.csv ou o "
+                "pesquisa-pregao.zip) ou o arquivo de Posições em Aberto (.csv) baixados do "
+                "site da B3. Nada foi guardado."
             )
         data_do_xml: date | None = None
         if kind is B3FileKind.CADASTRO and is_instruments_xml_package(content):
@@ -151,6 +159,17 @@ class B3FileLibrary:
         cotahists = [f for f in self.files() if f.kind is B3FileKind.COTAHIST]
         cotahists.sort(key=lambda f: (f.reference_date or date.min, f.name))
         return tuple(f.path for f in cotahists)
+
+    def positions_files(self) -> tuple[ImportedFile, ...]:
+        """Arquivos de Posições em Aberto, do pregão mais antigo para o mais novo."""
+        posicoes = [f for f in self.files() if f.kind is B3FileKind.POSICOES]
+        posicoes.sort(key=lambda f: (f.reference_date or date.min, f.name))
+        return tuple(posicoes)
+
+    def latest_positions(self) -> ImportedFile | None:
+        """Posições em Aberto de data de referência mais recente; ``None`` se não houver."""
+        posicoes = [f for f in self.files() if f.kind is B3FileKind.POSICOES]
+        return max(posicoes, key=_recency, default=None)
 
     # --- armazenamento ------------------------------------------------------------------------
 
@@ -262,6 +281,8 @@ def _identify(content: bytes) -> B3FileKind | None:
         return B3FileKind.COTAHIST
     if _has_cadastro_header(content):
         return B3FileKind.CADASTRO
+    if _has_positions_header(content):
+        return B3FileKind.POSICOES
     return None
 
 
@@ -285,18 +306,29 @@ def _has_cadastro_header(content: bytes) -> bool:
     return any(all(c in linha for c in _CADASTRO_COLUMNS) for linha in head.splitlines())
 
 
+def _has_positions_header(content: bytes) -> bool:
+    # ``utf-8-sig``: o BOM não pode grudar no nome da primeira coluna.
+    head = content[:_CADASTRO_HEAD_BYTES].decode("utf-8-sig", errors="replace")
+    return has_open_positions_header(head)
+
+
 # --- validação ----------------------------------------------------------------------------------
 
 _LABEL: Final[dict[B3FileKind, str]] = {
     B3FileKind.COTAHIST: "um COTAHIST",
     B3FileKind.CADASTRO: "um Cadastro de Instrumentos",
+    B3FileKind.POSICOES: "um arquivo de Posições em Aberto",
 }
 
 
 def _validate(kind: B3FileKind, nome: str, content: bytes) -> tuple[date | None, date | None]:
     """``(reference_date, first_date)`` do arquivo, validado por inteiro fora de ``root``."""
     rotulo = _LABEL[kind]
-    validar = _validate_cotahist if kind is B3FileKind.COTAHIST else _validate_cadastro
+    validar = {
+        B3FileKind.COTAHIST: _validate_cotahist,
+        B3FileKind.CADASTRO: _validate_cadastro,
+        B3FileKind.POSICOES: _validate_posicoes,
+    }[kind]
     with tempfile.TemporaryDirectory(prefix="painel-opcoes-") as temporario:
         caminho = Path(temporario) / nome
         caminho.write_bytes(content)
@@ -352,6 +384,11 @@ def _validate_cadastro(caminho: Path, nome: str) -> tuple[date | None, date | No
             "Nada foi guardado."
         )
     return _date_in_name(nome), None
+
+
+def _validate_posicoes(caminho: Path, _nome: str) -> tuple[date | None, date | None]:
+    datas = [linha.report_date for linha in load_open_positions(caminho)]
+    return max(datas), min(datas)
 
 
 def _date_in_name(nome: str) -> date | None:

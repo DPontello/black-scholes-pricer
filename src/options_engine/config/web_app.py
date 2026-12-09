@@ -41,6 +41,7 @@ from options_engine.adapters.outbound.b3files.downloads import (
 )
 from options_engine.adapters.outbound.b3files.end_of_day import EndOfDayMarket
 from options_engine.adapters.outbound.b3files.loaded import LibraryLoader
+from options_engine.adapters.outbound.b3files.positions_source import LibraryOpenPositions
 from options_engine.adapters.outbound.clock import SystemClock
 from options_engine.adapters.outbound.cost_schedules import StaticCostScheduleTable
 from options_engine.adapters.outbound.cotahist.vol_history import CotahistVolHistory
@@ -65,6 +66,7 @@ from options_engine.application.use_cases.book import BookService
 from options_engine.application.use_cases.market_analysis import MarketAnalysisService
 from options_engine.application.use_cases.market_view import MarketViewService
 from options_engine.application.use_cases.portfolio import PortfolioService
+from options_engine.application.use_cases.positioning import PositioningService
 from options_engine.application.use_cases.profiles import ProfileService
 from options_engine.application.use_cases.rank_income import RankIncomeOpportunitiesService
 from options_engine.application.use_cases.roll import RollService
@@ -229,6 +231,9 @@ def build_web_app(
             analysis=MarketAnalysisService(market, vol_history, calendar, B3_UTC_OFFSET),
             alerts=alerts,
             listed=lambda symbol: _listed(loader, symbol),
+            positioning=PositioningService(
+                LibraryOpenPositions(library, loader), end_of_day, calendar, B3_UTC_OFFSET
+            ),
         ),
         router_montador(builder, simulations),
         router_book(book, profiles),

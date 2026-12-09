@@ -58,6 +58,27 @@ test("lista os arquivos com tipo e data", async () => {
   expect(screen.getByText("23/10/2026")).toBeTruthy();
 });
 
+test("lista as Posições em Aberto com o rótulo do tipo", async () => {
+  apiComArquivos((url) =>
+    url === "/api/mercado/arquivos"
+      ? {
+          corpo: [
+            {
+              tipo: "posicoes",
+              nome: "DerivativesOpenPositionFile_20261208_1.csv",
+              data: "2026-12-08",
+              importado_em: "2026-12-09T10:00:00-03:00",
+            },
+          ],
+        }
+      : undefined,
+  );
+  render(<ArquivosB3 />);
+  expect(await screen.findByText("DerivativesOpenPositionFile_20261208_1.csv")).toBeTruthy();
+  expect(screen.getByText("Posições em Aberto")).toBeTruthy();
+  expect(screen.getByText("08/12/2026")).toBeTruthy();
+});
+
 test("a rotina da semana tem os dois links exatos da B3", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-03T15:00:00Z"));

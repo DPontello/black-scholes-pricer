@@ -11,6 +11,7 @@ from options_engine.adapters.inbound.web.b3files import router_arquivos_b3
 from options_engine.adapters.outbound.b3files.downloads import DownloadsImporter
 from options_engine.adapters.outbound.b3files.library import B3FileLibrary
 from options_engine.adapters.outbound.clock import FixedClock
+from tests.adapters.b3files._posicoes import arquivo_posicoes, linha_posicao
 from tests.data.cotahist.build_fixture import COTAHIST_NAME, INSTRUMENTS_NAME
 
 FIXTURE = Path(__file__).resolve().parents[1] / "data" / "cotahist"
@@ -31,6 +32,21 @@ def test_upload_do_cadastro_devolve_201_com_tipo_nome_e_data(tmp_path: Path) -> 
     )
     assert r.status_code == 201
     assert r.json() == {"tipo": "cadastro", "nome": INSTRUMENTS_NAME, "data": "2026-10-23"}
+
+
+def test_upload_das_posicoes_em_aberto_devolve_201_com_o_tipo_posicoes(tmp_path: Path) -> None:
+    r = _cliente(tmp_path / "mercado").post(
+        "/api/mercado/arquivos",
+        params={"nome": "DerivativesOpenPositionFile_20261208_1.csv"},
+        content=arquivo_posicoes([linha_posicao("PETRL300", oi="100")]).encode(),
+        headers=_OCTET,
+    )
+    assert r.status_code == 201
+    assert r.json() == {
+        "tipo": "posicoes",
+        "nome": "DerivativesOpenPositionFile_20261208_1.csv",
+        "data": "2026-12-08",
+    }
 
 
 def test_upload_do_cotahist_sem_content_type_tambem_funciona(tmp_path: Path) -> None:

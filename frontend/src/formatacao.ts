@@ -69,6 +69,11 @@ export function formatarVolume(v: number | null): string {
   return inteiro.format(v);
 }
 
+// Reais com mil/mi/bi, para números grandes como o GEX: -69400000 → "R$ -69,4 mi".
+export function formatarReaisAbreviado(v: number | null): string {
+  return v === null ? AUSENTE : `R$ ${formatarVolume(v).replace(/−/g, "-")}`;
+}
+
 export function formatarVol(v: number | null): string {
   return v === null ? AUSENTE : vol.format(v);
 }

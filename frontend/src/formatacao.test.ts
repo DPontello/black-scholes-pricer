@@ -10,6 +10,7 @@ import {
   formatarMes,
   formatarPercentual,
   formatarPreco,
+  formatarReaisAbreviado,
   formatarVol,
   formatarVolume,
 } from "./formatacao";
@@ -34,6 +35,16 @@ test("formatação pt-BR", () => {
   expect(formatarVol(0.312)).toBe("31,2%");
   expect(formatarDelta(-0.4512)).toBe("-0,45");
   expect(formatarDelta(null)).toBe("—");
+});
+
+test("reais abreviados em mil, mi e bi, com o sinal e o espaço que não quebra", () => {
+  expect(formatarReaisAbreviado(48_400)).toBe("R$ 48,4 mil");
+  expect(formatarReaisAbreviado(679_557_741)).toBe("R$ 679,6 mi");
+  expect(formatarReaisAbreviado(-69_400_000)).toBe("R$ -69,4 mi");
+  expect(formatarReaisAbreviado(-2_350_000_000)).toBe("R$ -2,4 bi");
+  expect(formatarReaisAbreviado(812)).toBe("R$ 812");
+  expect(formatarReaisAbreviado(0)).toBe("R$ 0");
+  expect(formatarReaisAbreviado(null)).toBe("—");
 });
 
 test("hora no fuso da B3, com a data quando não é de hoje", () => {

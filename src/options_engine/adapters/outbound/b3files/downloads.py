@@ -18,10 +18,16 @@ from options_engine.domain.model.errors import DomainError
 __all__ = ["DownloadsImporter", "ImportacaoAutomatica"]
 
 _NOME_B3: Final = re.compile(
-    r"^(COTAHIST.*\.(zip|txt)|InstrumentsConsolidated.*\.csv|pesquisa-pregao.*\.zip)$", re.I
+    r"^(COTAHIST.*\.(zip|txt)|InstrumentsConsolidated.*\.csv|pesquisa-pregao.*\.zip"
+    r"|DerivativesOpenPosition.*\.csv)$",
+    re.I,
 )
 _HISTORICO: Final = 20
-_TIPOS: Final = {"cotahist": "COTAHIST", "cadastro": "Cadastro de Instrumentos"}
+_TIPOS: Final = {
+    "cotahist": "COTAHIST",
+    "cadastro": "Cadastro de Instrumentos",
+    "posicoes": "Posições em Aberto",
+}
 
 
 @dataclass(frozen=True, slots=True)

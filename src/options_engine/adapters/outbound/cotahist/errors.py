@@ -9,7 +9,12 @@ sem traceback.
 
 from pathlib import Path
 
-__all__ = ["CotahistFormatError", "InstrumentsFileError", "SourceFileError"]
+__all__ = [
+    "CotahistFormatError",
+    "InstrumentsFileError",
+    "OpenPositionsFileError",
+    "SourceFileError",
+]
 
 
 class SourceFileError(Exception):
@@ -28,3 +33,7 @@ class CotahistFormatError(SourceFileError):
 
 class InstrumentsFileError(SourceFileError):
     """Cadastro de instrumentos ilegível ou sem as colunas obrigatórias."""
+
+
+class OpenPositionsFileError(SourceFileError):
+    """Arquivo de Posições em Aberto ilegível, sem as colunas obrigatórias ou sem nenhuma linha."""
