@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date
 from math import log, sqrt
 
-from options_engine.domain.analytics.volatility import VolContext, vol_context
+from options_engine.domain.analytics.volatility import VolContext, VolRegime, vol_context
 from options_engine.domain.book.model import BookItem, BookLabel, FamilyResult
 from options_engine.domain.book.presets import BookSettings
 from options_engine.domain.book.volatilidade import volatility_items
@@ -55,7 +55,7 @@ def test_vol_alta_lista_so_as_vendas_e_baixa_so_as_compras() -> None:
     assert _chaves(_rodar(BAIXA).items) == {"straddle_comprado", "strangle_comprado"}
 
 
-def test_vol_neutra_lista_as_duas_rotuladas_sem_sinal_claro() -> None:
+def test_vol_neutra_lista_as_duas_com_o_sinal_neutro() -> None:
     itens = _rodar(NEUTRA).items
     assert _chaves(itens) == {
         "iron_condor_vendido",
@@ -63,7 +63,8 @@ def test_vol_neutra_lista_as_duas_rotuladas_sem_sinal_claro() -> None:
         "straddle_comprado",
         "strangle_comprado",
     }
-    assert all(BookLabel.SEM_SINAL_CLARO in i.labels for i in itens)
+    # Tarefa 2.3: o "sem sinal claro" sai no sinal de vol (a coluna IV ÷ HV 21), não nos rótulos.
+    assert all(i.vol_signal is not None and i.vol_signal.regime is VolRegime.NEUTRA for i in itens)
     assert all(i.family is Family.VOLATILIDADE for i in itens)
 
 
@@ -241,3 +242,12 @@ def test_toda_frase_da_volatilidade_cita_a_perda_maxima() -> None:
     for item in itens:
         frase = item.render_reason(lambda m: f"<{m.key}>")
         assert "perde até <risco>" in frase or "a perda é ilimitada" in frase
+
+
+def test_sinal_de_vol_vem_da_mesma_perna_da_2_2_com_o_regime_do_ativo() -> None:
+    """Tarefa 2.3: a razão é da vendida mais perto; o selo, do regime do ativo."""
+    for item in _rodar(ALTA).items:
+        assert item.vol_signal is not None
+        assert item.vol_signal.regime is VolRegime.ALTA and item.vol_signal.hv21 == ALTA.hv21
+        if item.short_leg is not None:
+            assert item.vol_signal.symbol == item.short_leg.symbol

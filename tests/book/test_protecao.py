@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from options_engine.domain.analytics.volatility import VolRegime, vol_context
 from options_engine.domain.book.model import BookItem, BookLabel, BookStock, FamilyResult
 from options_engine.domain.book.presets import BookPreset, BookSettings
 from options_engine.domain.book.protecao import ProtectedPosition, protection_items
@@ -147,3 +148,14 @@ def test_toda_frase_da_protecao_cita_a_perda_maxima() -> None:
             (spot - numeros["piso"]) * item.stock.quantity + numeros["custo"],
         )
         assert "perde até <perda_max>" in item.render_reason(lambda m: f"<{m.key}>")
+
+
+def test_protecao_tem_o_sinal_com_contexto_e_fica_sem_ele_sem_contexto() -> None:
+    """Tarefa 2.3: sem perna vendida, a put comprada é a de referência."""
+    contexto = vol_context("PETR4", 0.40, 0.25, [])
+    com = _por_simbolos(
+        protection_items(cadeia_larga(), HIPOTETICA, LARGO, DIAS, context=contexto).items
+    )
+    sinal = com[("PETRW280",)].vol_signal
+    assert sinal is not None and (sinal.symbol, sinal.regime) == ("PETRW280", VolRegime.ALTA)
+    assert all(i.vol_signal is None for i in _rodar().items)

@@ -6,7 +6,7 @@ import { formatarData, formatarDiasUteis, formatarPreco } from "../formatacao";
 import { Ajuda } from "./Ajuda";
 import { LinhaPernas } from "./LinhaPernas";
 
-const COLUNAS = 9;
+const COLUNAS = 10;
 const QUALIDADE = { executavel: "executável", indicativo: "indicativo", teorico: "teórico" };
 
 function chave(item: ItemBook): string {
@@ -49,6 +49,9 @@ function Itens({ itens }: { itens: ItemBook[] }) {
           </th>
           <th className="num">
             Distância <Ajuda id="distancia-do-strike" />
+          </th>
+          <th className="num">
+            IV ÷ HV 21 <Ajuda id="iv-sobre-hv" />
           </th>
           <th className="num">
             Chance de lucro <Ajuda id="chance-de-lucro" />
@@ -96,6 +99,7 @@ function Itens({ itens }: { itens: ItemBook[] }) {
                 </td>
                 <td className="num">{item.perna_vendida?.prob_texto ?? "sem perna vendida"}</td>
                 <td className="num">{item.perna_vendida?.desvios_texto ?? "—"}</td>
+                <td className="num">{item.sinal_vol?.texto ?? "sem contexto de vol"}</td>
                 <td className="num">{item.resultado?.chance_texto ?? "—"}</td>
                 <td>
                   <button

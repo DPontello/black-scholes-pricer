@@ -7,12 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from options_engine.adapters.inbound.web.app import create_app
-from options_engine.adapters.inbound.web.book import format_metric, router_book
+from options_engine.adapters.inbound.web.book import _sinal_vol_out, format_metric, router_book
 from options_engine.adapters.inbound.web.profiles import router_perfis
 from options_engine.adapters.outbound.clock import FixedClock
 from options_engine.application.use_cases.book import BookService
 from options_engine.application.use_cases.profiles import ProfileService
-from options_engine.domain.book.model import Metric, MetricUnit
+from options_engine.domain.analytics.volatility import VolRegime
+from options_engine.domain.book.model import Metric, MetricUnit, VolSignal
 from options_engine.domain.model.chain import OptionChain
 from options_engine.domain.model.errors import UnderlyingUnavailableError
 from tests.application._book_falso import MontadorFalso, resultado_no_vencimento, servico_do_book
@@ -140,6 +141,31 @@ def test_item_leva_a_perna_vendida_mais_perto_com_os_textos(tmp_path: Path) -> N
         if all(p["lado"] == "compra" for p in i["pernas"])
     ]
     assert all(i["perna_vendida"] is None for i in compras)
+
+
+def test_item_leva_o_sinal_de_vol_com_o_selo_do_regime(tmp_path: Path) -> None:
+    """Tarefa 2.3: a razão IV da série ÷ HV 21 e o selo (caro, barato ou sem sinal claro)."""
+    corpo = _cliente(tmp_path).get("/api/book").json()
+
+    selos = {"caro": "prêmio caro", "barato": "prêmio barato", "sem_sinal": "sem sinal claro"}
+    itens = [i for f in corpo["familias"].values() for i in f["itens"]]
+    assert itens
+    for item in itens:
+        sinal = item["sinal_vol"]
+        assert sinal["razao"] == sinal["iv"] / sinal["hv21"]
+        assert sinal["texto"].startswith(f"{sinal['razao_texto']} · {selos[sinal['selo']]}")
+        assert sinal["texto"].endswith("pela IV do smile") == sinal["pelo_smile"]
+
+
+def test_numeros_do_sinal_de_vol_em_pt_br() -> None:
+    sinal = _sinal_vol_out(VolSignal("PETRW280", 0.3125, True, 0.25, VolRegime.ALTA))
+    assert sinal is not None
+    assert (sinal.razao_texto, sinal.selo, sinal.texto) == (
+        "1,25",
+        "caro",
+        "1,25 · prêmio caro · pela IV do smile",
+    )
+    assert _sinal_vol_out(None) is None
 
 
 def test_item_sem_resultado_sai_com_resultado_null(tmp_path: Path) -> None:

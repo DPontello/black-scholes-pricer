@@ -304,7 +304,8 @@ agrupado por vencimento, com os 5 melhores de cada estrutura em cada um: prazos 
 competem entre si. Cada item mostra, na mesma linha, a perda máxima, a probabilidade de exercício
 e a distância do strike em desvios-padrão da opção vendida mais perto do dinheiro, e o porquê
 sempre cita a perda; o item cuja perda máxima não dá para calcular fica fora do Book, com o
-motivo. As simulações ficam salvas na pasta do
+motivo. Ao lado vai a razão IV da série ÷ HV 21, com o selo do regime de vol do ativo
+(prêmio caro, prêmio barato ou sem sinal claro); ela não entra na ordem do Book. As simulações ficam salvas na pasta do
 perfil. Na **Carteira** ficam as operações executadas na corretora: o registro (também direto
 do montador), as ações que você já tem, o encerramento, o exercício e a atribuição pela regra
 da Receita, o pó automático depois do vencimento e o P&L pelo preço de zerar, ao vivo ou do fim

@@ -13,6 +13,7 @@ from math import isfinite
 from string import Formatter
 from typing import Final
 
+from options_engine.domain.analytics.volatility import VolRegime
 from options_engine.domain.book.presets import BookSettings
 from options_engine.domain.model.chain import LegPremium, PriceQuality, worst_quality
 from options_engine.domain.model.enums import OptionType, Side, StockOrigin
@@ -31,6 +32,7 @@ __all__ = [
     "Metric",
     "MetricUnit",
     "ShortLegRisk",
+    "VolSignal",
     "best_per_structure",
     "passes_liquidity",
 ]
@@ -66,7 +68,6 @@ class Metric:
 
 @unique
 class BookLabel(Enum):
-    SEM_SINAL_CLARO = "sem_sinal_claro"
     NAO_DIRECIONAL = "nao_direcional"
     PERDA_ILIMITADA = "perda_ilimitada"
     POSICAO_HIPOTETICA = "posicao_hipotetica"
@@ -112,9 +113,34 @@ class ShortLegRisk:
 
 
 @dataclass(frozen=True, slots=True)
+class VolSignal:
+    """O sinal de prêmio caro ou barato (tarefa 2.3): a IV da série da perna de referência (a
+    vendida mais perto do dinheiro, senão a comprada mais perto), ``from_smile`` quando a série
+    não tem IV própria, a HV 21 e o regime do ativo (``vol_regime``), que dá o selo. Não entra
+    no critério nem na ordem do Book."""
+
+    symbol: str
+    implied_vol: float
+    from_smile: bool
+    hv21: float
+    regime: VolRegime
+
+    def __post_init__(self) -> None:
+        for nome, valor in (("IV", self.implied_vol), ("HV 21", self.hv21)):
+            if not (isfinite(valor) and valor > 0.0):
+                raise InvalidDomainValueError(f"{nome} do sinal de vol inválida: {valor!r}")
+
+    @property
+    def ratio(self) -> float:
+        """IV da série ÷ HV 21."""
+        return self.implied_vol / self.hv21
+
+
+@dataclass(frozen=True, slots=True)
 class BookItem:
     """Uma recomendação; ``reason`` cita as métricas por ``{chave}`` (ver ``render_reason``).
-    ``short_leg``: a perna vendida mais perto do dinheiro; ``None`` sem perna vendida."""
+    ``short_leg``: a perna vendida mais perto do dinheiro; ``None`` sem perna vendida.
+    ``vol_signal``: a razão IV ÷ HV 21 e o selo; ``None`` sem contexto de vol do ativo."""
 
     family: Family
     template_key: str
@@ -128,6 +154,7 @@ class BookItem:
     reason: str
     labels: tuple[BookLabel, ...] = ()
     short_leg: ShortLegRisk | None = None
+    vol_signal: VolSignal | None = None
 
     def __post_init__(self) -> None:
         if not self.legs:

@@ -7,11 +7,12 @@ antes de todos). O custo é só o prêmio pago menos o recebido, sem custos nem 
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from math import fsum, isfinite
 from typing import Final
 
+from options_engine.domain.analytics.volatility import VolContext
 from options_engine.domain.book.model import (
     BookExclusion,
     BookItem,
@@ -31,6 +32,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    scan_vol_signal,
     short_leg_risk,
 )
 from options_engine.domain.model.chain import OptionChain
@@ -70,6 +72,8 @@ def protection_items(
     position: ProtectedPosition,
     settings: BookSettings,
     business_days: Mapping[date, int],
+    *,
+    context: VolContext | None = None,
 ) -> FamilyResult:
     lote = position.quantity // _LOTE * _LOTE
     if lote == 0:
@@ -88,9 +92,13 @@ def protection_items(
     for vencimento in vencimentos:
         for chave, pedido in _candidatas(vencimento, settings, lote):
             pernas = _precificar(vencimento, settings, fora, pedido)
-            item = pernas and _item(chain, position, vencimento, chave, pernas, lote)
+            if not pernas:
+                continue
+            item = _item(chain, position, vencimento, chave, pernas, lote)
             if item:
-                itens.append(item)
+                # O sinal de vol da tarefa 2.3; sem contexto do ativo, fica sem.
+                sinal = scan_vol_signal(pernas, vencimento, context)
+                itens.append(replace(item, vol_signal=sinal))
     return FamilyResult.of(itens, fora)
 
 

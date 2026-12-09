@@ -187,3 +187,11 @@ def test_toda_frase_das_direcionais_cita_a_perda_maxima() -> None:
     assert itens
     for item in itens:
         assert "perde até <risco>" in item.render_reason(lambda m: f"<{m.key}>")
+
+
+def test_direcionais_tem_o_sinal_de_vol_com_contexto() -> None:
+    """Tarefa 2.3: a compra barata já tinha o contexto; a com visão passa a recebê-lo."""
+    assert all(i.vol_signal is not None for i in _baratas(VOL_BARATA).items)
+    com_visao = directional_items(cadeia_larga(), ALTA_33, LARGO, DIAS, context=VOL_BARATA).items
+    assert com_visao and all(i.vol_signal is not None for i in com_visao)
+    assert all(i.vol_signal is None for i in _visao().items)

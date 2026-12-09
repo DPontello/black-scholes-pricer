@@ -22,6 +22,7 @@ from options_engine.application.ports.book import (
     UnderlyingVol,
 )
 from options_engine.application.ports.inbound import ProfileUseCase
+from options_engine.domain.analytics.volatility import VolRegime
 from options_engine.domain.book.direcionais import Direction, DirectionalView
 from options_engine.domain.book.frases import short_reason
 from options_engine.domain.book.model import (
@@ -30,6 +31,7 @@ from options_engine.domain.book.model import (
     Metric,
     MetricUnit,
     ShortLegRisk,
+    VolSignal,
 )
 from options_engine.domain.model.enums import Side
 from options_engine.domain.model.profile import normalize_ticker
@@ -40,7 +42,6 @@ __all__ = ["format_metric", "router_book"]
 Lado = Literal["compra", "venda"]
 _LADO: Final[dict[Side, Lado]] = {Side.BUY: "compra", Side.SELL: "venda"}
 _ROTULOS: Final = {
-    BookLabel.SEM_SINAL_CLARO: "vol neutra: sem sinal claro",
     BookLabel.NAO_DIRECIONAL: "não direcional: opção barata pela vol",
     BookLabel.PERDA_ILIMITADA: "perda ilimitada",
     BookLabel.POSICAO_HIPOTETICA: "posição hipotética de 100 ações",
@@ -102,8 +103,31 @@ class PernaVendidaOut(BaseModel):
     desvios_texto: str
 
 
+Selo = Literal["caro", "barato", "sem_sinal"]
+_SELO: Final[dict[VolRegime, tuple[Selo, str]]] = {
+    VolRegime.ALTA: ("caro", "prêmio caro"),
+    VolRegime.BAIXA: ("barato", "prêmio barato"),
+    VolRegime.NEUTRA: ("sem_sinal", "sem sinal claro"),
+}
+
+
+class SinalVolOut(BaseModel):
+    """A razão IV da série ÷ HV 21 e o selo do regime do ativo (tarefa 2.3); ``pelo_smile``
+    quando a série não tem IV própria. Não entra na ordem do Book."""
+
+    ticker: str
+    iv: float
+    pelo_smile: bool
+    hv21: float
+    razao: float
+    razao_texto: str
+    selo: Selo
+    texto: str
+
+
 class ItemOut(BaseModel):
-    """``perna_vendida``: ``null`` quando a estrutura não tem perna vendida."""
+    """``perna_vendida``: ``null`` quando a estrutura não tem perna vendida; ``sinal_vol``:
+    ``null`` sem contexto de vol do ativo."""
 
     familia: str
     estrutura: str
@@ -122,6 +146,7 @@ class ItemOut(BaseModel):
     pedido: AnaliseIn
     resultado: ResultadoOut | None
     perna_vendida: PernaVendidaOut | None
+    sinal_vol: SinalVolOut | None
 
 
 class ExclusaoOut(BaseModel):
@@ -234,6 +259,24 @@ def _perna_vendida_out(risco: ShortLegRisk | None) -> PernaVendidaOut | None:
     )
 
 
+def _sinal_vol_out(sinal: VolSignal | None) -> SinalVolOut | None:
+    if sinal is None:
+        return None
+    razao = format_metric(Metric("razao", "", sinal.ratio, MetricUnit.RATIO))
+    selo, rotulo = _SELO[sinal.regime]
+    texto = f"{razao} · {rotulo}" + (" · pela IV do smile" if sinal.from_smile else "")
+    return SinalVolOut(
+        ticker=sinal.symbol,
+        iv=sinal.implied_vol,
+        pelo_smile=sinal.from_smile,
+        hv21=sinal.hv21,
+        razao=sinal.ratio,
+        razao_texto=razao,
+        selo=selo,
+        texto=texto,
+    )
+
+
 def _item_out(entrada: BookEntry) -> ItemOut:
     item = entrada.item
     return ItemOut(
@@ -271,6 +314,7 @@ def _item_out(entrada: BookEntry) -> ItemOut:
         pedido=pedido_out(entrada.request),
         resultado=_resultado_out(entrada.outcome),
         perna_vendida=_perna_vendida_out(item.short_leg),
+        sinal_vol=_sinal_vol_out(item.vol_signal),
     )
 
 

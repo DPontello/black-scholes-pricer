@@ -78,6 +78,16 @@ export function itemCoberta(extra: Partial<ItemBook> = {}): ItemBook {
       desvios: 1.02,
       desvios_texto: "1,02 desvios-padrão",
     },
+    sinal_vol: {
+      ticker: "PETRK320",
+      iv: 0.3125,
+      pelo_smile: false,
+      hv21: 0.25,
+      razao: 1.25,
+      razao_texto: "1,25",
+      selo: "caro",
+      texto: "1,25 · prêmio caro",
+    },
     ...extra,
   };
 }

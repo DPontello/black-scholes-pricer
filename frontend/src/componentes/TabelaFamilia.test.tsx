@@ -56,6 +56,7 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
     "Perde até ?",
     "Exercício ?",
     "Distância ?",
+    "IV ÷ HV 21 ?",
     "Chance de lucro ?",
     "",
   ]);
@@ -65,6 +66,7 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
     "/aprender/termos#ganho-perda-maximos",
     "/aprender/termos#probabilidade-de-exercicio",
     "/aprender/termos#distancia-do-strike",
+    "/aprender/termos#iv-sobre-hv",
     "/aprender/termos#chance-de-lucro",
   ]);
   expect(celulas(linhas[1]!)).toEqual([
@@ -75,11 +77,12 @@ test("uma linha por item com operação, vencimento, critério e resultado", () 
     "R$ 16.433,11",
     "18,0%",
     "1,02 desvios-padrão",
+    "1,25 · prêmio caro",
     "62,0%",
     "abrir",
   ]);
   expect(celulas(linhas[2]!).slice(3, 5)).toEqual(["—", "—"]);
-  expect(celulas(linhas[2]!)[7]).toBe("—");
+  expect(celulas(linhas[2]!)[8]).toBe("—");
 });
 
 test("vencimentos diferentes ficam em blocos, cada um com o cabeçalho do vencimento", () => {
@@ -100,6 +103,11 @@ test("vencimentos diferentes ficam em blocos, cada um com o cabeçalho do vencim
 test("sem perna vendida, a linha diz isso na coluna Exercício", () => {
   montar(familia([itemCoberta({ perna_vendida: null })]));
   expect(celulas(screen.getAllByRole("row")[1]!).slice(5, 7)).toEqual(["sem perna vendida", "—"]);
+});
+
+test("sem contexto de vol, a coluna IV ÷ HV 21 diz isso", () => {
+  montar(familia([itemCoberta({ sinal_vol: null })]));
+  expect(celulas(screen.getAllByRole("row")[1]!)[7]).toBe("sem contexto de vol");
 });
 
 test("um vencimento só não ganha cabeçalho de bloco", () => {

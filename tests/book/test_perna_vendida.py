@@ -1,9 +1,10 @@
-"""Tarefa 2.2: a perna vendida mais perto do dinheiro, com a probabilidade e a distância."""
+"""Tarefas 2.2 e 2.3: a perna vendida mais perto do dinheiro, o risco e o sinal de vol."""
 
 import pytest
 
-from options_engine.domain.book.model import ShortLegRisk
-from options_engine.domain.book.scan import LegRisk, nearest_short_leg, std_devs_to
+from options_engine.domain.analytics.volatility import VolRegime, vol_context
+from options_engine.domain.book.model import ShortLegRisk, VolSignal
+from options_engine.domain.book.scan import LegRisk, nearest_short_leg, std_devs_to, vol_signal
 from options_engine.domain.model.enums import Side
 from options_engine.domain.model.errors import InvalidDomainValueError
 
@@ -46,3 +47,46 @@ def test_mesma_distancia_em_reais_vale_a_distancia_em_log() -> None:
 def test_risco_incoerente_e_recusado(prob: float, dp: float) -> None:
     with pytest.raises(InvalidDomainValueError):
         ShortLegRisk("PETRW280", prob, dp)
+
+
+# --- tarefa 2.3: a razão IV da série ÷ HV 21 e o selo do regime do ativo ---------------------
+
+ALTA = vol_context("PETR4", 0.40, 0.25, [])
+NEUTRA = vol_context("PETR4", 0.30, 0.30, [])
+
+
+def _com_iv(
+    simbolo: str, strike: float, lado: Side, iv: float | None, vol: float = 0.30
+) -> LegRisk:
+    return LegRisk(simbolo, strike, lado, 0.2, vol, implied_vol=iv)
+
+
+def test_sinal_usa_a_iv_propria_da_vendida_mais_perto_contra_a_hv21() -> None:
+    pernas = [
+        _com_iv("PETRW280", 28.0, Side.SELL, 0.35),
+        _com_iv("PETRK340", 34.0, Side.SELL, 0.28),
+    ]
+    sinal = vol_signal(pernas, 30.0, ALTA)
+    assert sinal == VolSignal("PETRW280", 0.35, False, ALTA.hv21, VolRegime.ALTA)
+    assert sinal is not None and sinal.ratio == pytest.approx(0.35 / 0.25)
+
+
+def test_sem_vendida_vale_a_comprada_mais_perto() -> None:
+    pernas = [_com_iv("PETRW260", 26.0, Side.BUY, 0.33), _com_iv("PETRW290", 29.0, Side.BUY, 0.31)]
+    sinal = vol_signal(pernas, 30.0, NEUTRA)
+    assert sinal is not None and (sinal.symbol, sinal.regime) == ("PETRW290", VolRegime.NEUTRA)
+
+
+def test_sem_iv_propria_vale_a_do_smile_e_fica_marcado() -> None:
+    sinal = vol_signal([_com_iv("PETRW280", 28.0, Side.SELL, None, vol=0.32)], 30.0, ALTA)
+    assert sinal is not None and (sinal.implied_vol, sinal.from_smile) == (0.32, True)
+
+
+def test_sem_contexto_de_vol_nao_ha_sinal() -> None:
+    assert vol_signal([_com_iv("PETRW280", 28.0, Side.SELL, 0.35)], 30.0, None) is None
+
+
+@pytest.mark.parametrize(("iv", "hv"), [(0.0, 0.3), (0.3, 0.0), (float("inf"), 0.3)])
+def test_sinal_incoerente_e_recusado(iv: float, hv: float) -> None:
+    with pytest.raises(InvalidDomainValueError):
+        VolSignal("PETRW280", iv, False, hv, VolRegime.ALTA)

@@ -12,11 +12,13 @@ from dataclasses import dataclass
 from datetime import date
 from math import log, sqrt
 
+from options_engine.domain.analytics.volatility import VolContext
 from options_engine.domain.book.model import (
     BookExclusion,
     BookLabel,
     BookLeg,
     ShortLegRisk,
+    VolSignal,
     passes_liquidity,
 )
 from options_engine.domain.book.presets import BookSettings
@@ -55,8 +57,10 @@ __all__ = [
     "nearest_short_leg",
     "price_leg",
     "scan_chain",
+    "scan_vol_signal",
     "short_leg_risk",
     "std_devs_to",
+    "vol_signal",
 ]
 
 _BASE = DayCountConvention.BUSINESS_252
@@ -72,6 +76,15 @@ class LegRisk:
     side: Side
     exercise_probability: float
     vol: float
+    implied_vol: float | None = None
+
+
+def _mais_perto(legs: Iterable[LegRisk], spot: float, side: Side) -> LegRisk | None:
+    """A perna do lado ``side`` com o strike mais perto do spot em log; desempate pelo ticker."""
+    do_lado = [leg for leg in legs if leg.side is side]
+    if not do_lado:
+        return None
+    return min(do_lado, key=lambda leg: (abs(log(leg.strike / spot)), leg.symbol))
 
 
 def nearest_short_leg(
@@ -80,10 +93,9 @@ def nearest_short_leg(
     """A perna vendida com o strike mais perto do spot em log (a primeira que seria exercida),
     com a distância em desvios-padrão; ``None`` sem perna vendida (decisão do autor, tarefa 2.2).
     """
-    vendidas = [leg for leg in legs if leg.side is Side.SELL]
-    if not vendidas:
+    perna = _mais_perto(legs, spot, Side.SELL)
+    if perna is None:
         return None
-    perna = min(vendidas, key=lambda leg: (abs(log(leg.strike / spot)), leg.symbol))
     distancia = std_devs_to(perna.strike, spot, perna.vol, business_days)
     return ShortLegRisk(perna.symbol, perna.exercise_probability, distancia)
 
@@ -229,22 +241,46 @@ def _scan(
     )
 
 
+def vol_signal(
+    legs: Iterable[LegRisk], spot: float, context: VolContext | None
+) -> VolSignal | None:
+    """A razão IV ÷ HV 21 da perna de referência (decisões do autor, tarefa 2.3): a vendida mais
+    perto do dinheiro, senão a comprada mais perto; sem IV própria, a do smile, marcada."""
+    if context is None:
+        return None
+    pernas = list(legs)
+    perna = _mais_perto(pernas, spot, Side.SELL) or _mais_perto(pernas, spot, Side.BUY)
+    if perna is None:
+        return None
+    do_smile = perna.implied_vol is None
+    iv = perna.vol if perna.implied_vol is None else perna.implied_vol
+    return VolSignal(perna.symbol, iv, do_smile, context.hv21, context.regime)
+
+
+def _riscos(legs: Iterable[PricedLeg]) -> list[LegRisk]:
+    return [
+        LegRisk(
+            leg.series.symbol,
+            leg.series.strike,
+            leg.side,
+            leg.series.exercise_probability,
+            leg.series.vol,
+            leg.series.implied_vol,
+        )
+        for leg in legs
+    ]
+
+
+def scan_vol_signal(
+    legs: Iterable[PricedLeg], expiry: ScannedExpiry, context: VolContext | None
+) -> VolSignal | None:
+    """O sinal de vol de uma estrutura do Book (tarefa 2.3)."""
+    return vol_signal(_riscos(legs), expiry.market.spot, context)
+
+
 def short_leg_risk(legs: Iterable[PricedLeg], expiry: ScannedExpiry) -> ShortLegRisk | None:
     """A perna vendida mais perto do dinheiro de uma estrutura do Book (tarefa 2.2)."""
-    return nearest_short_leg(
-        (
-            LegRisk(
-                leg.series.symbol,
-                leg.series.strike,
-                leg.side,
-                leg.series.exercise_probability,
-                leg.series.vol,
-            )
-            for leg in legs
-        ),
-        expiry.market.spot,
-        expiry.business_days,
-    )
+    return nearest_short_leg(_riscos(legs), expiry.market.spot, expiry.business_days)
 
 
 def price_leg(

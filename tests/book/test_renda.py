@@ -3,7 +3,14 @@
 from dataclasses import replace
 
 from options_engine.domain.analytics.volatility import vol_context
-from options_engine.domain.book.model import BookItem, BookLabel, BookStock, Metric, ShortLegRisk
+from options_engine.domain.book.model import (
+    BookItem,
+    BookLabel,
+    BookStock,
+    Metric,
+    ShortLegRisk,
+    VolSignal,
+)
 from options_engine.domain.book.presets import BookPreset, BookSettings
 from options_engine.domain.book.renda import renda_items
 from options_engine.domain.book.scan import std_devs_to
@@ -177,3 +184,19 @@ def test_toda_frase_da_renda_cita_a_perda_maxima() -> None:
         numeros = {m.key: m.value for m in item.metrics}
         assert numeros["perda_max"] == -candidato.metrics.max_loss_per_position
         assert "perde até <perda_max=" in item.render_reason(_texto)
+
+
+def test_renda_tem_o_sinal_de_vol_da_vendida_com_o_contexto_do_ativo() -> None:
+    """Tarefa 2.3: a IV própria da vendida (senão a do smile, marcada) contra a HV 21."""
+    contexto = vol_context("PETR4", 0.30, 0.25, [0.20 + i / 1000 for i in range(100)])
+    r = ranking(cadeia_larga())
+    candidato = _do_ranking(r, "PETRK320")
+    item = _item(renda_items(r, MODERADO, {"PETR4": contexto}).items, "PETRK320")
+    vendida = candidato.legs[0]
+    iv = vendida.implied_vol if vendida.implied_vol is not None else vendida.vol
+    assert iv is not None
+    assert item.vol_signal == VolSignal(
+        "PETRK320", iv, vendida.implied_vol is None, contexto.hv21, contexto.regime
+    )
+    sem = _item(renda_items(r, MODERADO, {}).items, "PETRK320")
+    assert sem.vol_signal is None

@@ -364,6 +364,15 @@ export const TERMOS: TermoGlossario[] = [
     onde: "Na coluna Distância do Book e no cartão de cada família.",
   },
   {
+    id: "iv-sobre-hv",
+    titulo: "IV ÷ HV 21",
+    texto:
+      "A [IV](iv) da opção dividida pela vol que a ação teve nos últimos 21 pregões (a [HV 21](hv-21)). Acima de 1, o mercado cobra mais vol do que a ação vem mostrando; abaixo de 1, menos. O selo ao lado vem do [regime de vol da ação](vol-cara-barata): vol cara dá prêmio caro, vol barata dá prêmio barato, e vol normal dá sem sinal claro. Quando a opção não tem IV própria, entra a do smile, e o texto diz isso. O Book não ordena por esse número: é só um sinal.",
+    exemplo:
+      "IV de 31% numa ação com HV 21 de 25% dá 1,24: o prêmio está acima da vol recente. Se a vol da ação está alta, o selo diz prêmio caro.",
+    onde: "Na coluna IV ÷ HV 21 do Book e no cartão de cada família.",
+  },
+  {
     id: "empate",
     titulo: "Ponto de empate",
     texto:

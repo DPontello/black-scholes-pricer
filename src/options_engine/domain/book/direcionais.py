@@ -7,7 +7,7 @@ de 1 a 3 strikes de largura), pelo resultado no alvo sobre o risco, brutos (sem 
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import Enum, unique
 from math import isfinite
@@ -33,6 +33,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    scan_vol_signal,
     short_leg_risk,
 )
 from options_engine.domain.kernel.black_scholes import d1_d2
@@ -99,6 +100,8 @@ def directional_items(
     view: DirectionalView,
     settings: BookSettings,
     business_days: Mapping[date, int],
+    *,
+    context: VolContext | None = None,
 ) -> FamilyResult:
     """Com visão: maior resultado no alvo sobre o risco primeiro. Alvo do lado errado do spot ou
     vencimento sem séries é recusado com o motivo."""
@@ -138,11 +141,13 @@ def directional_items(
                 candidatas.append(("trava_alta_call" if alta else "trava_baixa_put", pernas))
         for chave, pedido in candidatas:
             precificadas = _precificar(vencimento, settings, fora, *pedido)
-            item = precificadas and _com_visao(
-                chain, view, settings, vencimento, chave, precificadas
-            )
+            if not precificadas:
+                continue
+            item = _com_visao(chain, view, settings, vencimento, chave, precificadas)
             if item:
-                itens.append(item)
+                # O sinal de vol da tarefa 2.3; sem contexto do ativo, fica sem.
+                sinal = scan_vol_signal(precificadas, vencimento, context)
+                itens.append(replace(item, vol_signal=sinal))
     return FamilyResult.of(itens, fora)
 
 
@@ -225,6 +230,7 @@ def _barata(
         ),
         labels=(BookLabel.NAO_DIRECIONAL, *approximation_labels(pernas)),
         short_leg=short_leg_risk(pernas, expiry),
+        vol_signal=scan_vol_signal(pernas, expiry, context),
     )
 
 

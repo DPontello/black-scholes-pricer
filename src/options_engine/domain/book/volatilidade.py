@@ -32,6 +32,7 @@ from options_engine.domain.book.scan import (
     keeps_liquidity,
     price_leg,
     scan_chain,
+    scan_vol_signal,
     short_leg_risk,
     std_devs_to,
 )
@@ -327,6 +328,7 @@ class _Montador:
             reason=abertura + frase,
             labels=(*_rotulos(contexto), *rotulos, *approximation_labels(pernas)),
             short_leg=short_leg_risk(pernas, self.expiry),
+            vol_signal=scan_vol_signal(pernas, self.expiry, contexto),
         )
 
 
@@ -343,9 +345,8 @@ def _prob(resultado: Outcome) -> Metric:
 
 
 def _rotulos(context: VolContext) -> tuple[BookLabel, ...]:
+    # O "sem sinal claro" do regime neutro sai no sinal de vol (tarefa 2.3), não aqui.
     rotulos = []
-    if context.regime is VolRegime.NEUTRA:
-        rotulos.append(BookLabel.SEM_SINAL_CLARO)
     if context.regime_from_hv:
         rotulos.append(BookLabel.REGIME_PELA_HV)
     if context.extrapolated:

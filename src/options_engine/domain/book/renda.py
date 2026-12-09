@@ -20,7 +20,7 @@ from options_engine.domain.book.model import (
     passes_liquidity,
 )
 from options_engine.domain.book.presets import BookSettings
-from options_engine.domain.book.scan import LegRisk, nearest_short_leg
+from options_engine.domain.book.scan import LegRisk, nearest_short_leg, vol_signal
 from options_engine.domain.income.metrics import IncomeStructure
 from options_engine.domain.income.ranking import IncomeCandidate, IncomeRanking
 from options_engine.domain.model.enums import OptionType, Side, StockOrigin
@@ -84,16 +84,21 @@ def _template_key(candidate: IncomeCandidate) -> str:
     return "trava_alta_put" if vendida.option_type is OptionType.PUT else "trava_baixa_call"
 
 
+def _riscos(candidate: IncomeCandidate) -> list[LegRisk]:
+    return [
+        LegRisk(
+            leg.symbol, leg.strike, leg.side, leg.exercise_probability, leg.vol, leg.implied_vol
+        )
+        for leg in candidate.legs
+        if leg.vol is not None
+    ]
+
+
 def _perna_vendida(candidate: IncomeCandidate, spot: float | None) -> ShortLegRisk | None:
     """A vendida da estrutura de renda, com a N(d2) do ranking e a distância pela mesma vol."""
     if spot is None:
         return None
-    pernas = [
-        LegRisk(leg.symbol, leg.strike, leg.side, leg.exercise_probability, leg.vol)
-        for leg in candidate.legs
-        if leg.vol is not None
-    ]
-    return nearest_short_leg(pernas, spot, candidate.metrics.business_days)
+    return nearest_short_leg(_riscos(candidate), spot, candidate.metrics.business_days)
 
 
 def _item(candidate: IncomeCandidate, context: VolContext | None, spot: float | None) -> BookItem:
@@ -157,4 +162,5 @@ def _item(candidate: IncomeCandidate, context: VolContext | None, spot: float | 
         reason=_PORQUE[chave].replace("{serie}", "/".join(leg.symbol for leg in candidate.legs)),
         labels=(BookLabel.CALL_AMERICANA_COMO_EUROPEIA,) if candidate.approximations else (),
         short_leg=_perna_vendida(candidate, spot),
+        vol_signal=None if spot is None else vol_signal(_riscos(candidate), spot, context),
     )

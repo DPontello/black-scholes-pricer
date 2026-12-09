@@ -109,7 +109,15 @@ class BookService:
             posicao = posicoes.get(simbolo) or ProtectedPosition(
                 simbolo, HYPOTHETICAL_SHARES, None, hypothetical=True
             )
-            partes[Family.PROTECAO].append(protection_items(chain, posicao, settings, dias))
+            partes[Family.PROTECAO].append(
+                protection_items(
+                    chain,
+                    posicao,
+                    settings,
+                    dias,
+                    context=None if isinstance(contexto, str) else contexto,
+                )
+            )
         sessoes = [self._session(chain) for chain in chains.values()]
         return BookView(
             session=max(sessoes) if sessoes else None,
@@ -124,7 +132,14 @@ class BookService:
 
     def directional(self, settings: BookSettings, view: DirectionalView) -> BookFamilyView:
         chain = self._eod.get_chain(view.underlying)
-        resultado = directional_items(chain, view, settings, self._expiries(chain))
+        contexto = self._context(view.underlying)
+        resultado = directional_items(
+            chain,
+            view,
+            settings,
+            self._expiries(chain),
+            context=None if isinstance(contexto, str) else contexto,
+        )
         return self._view(resultado)
 
     def _renda(

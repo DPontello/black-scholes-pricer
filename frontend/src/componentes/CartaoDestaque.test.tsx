@@ -101,6 +101,7 @@ test("o cartão mostra a probabilidade de exercício e a distância da perna ven
   montar();
   expect(numero("exercício")).toBe("exercício 35,0%");
   expect(numero("distância do strike")).toBe("distância do strike 0,40 desvios-padrão");
+  expect(numero("IV ÷ HV 21")).toBe("IV ÷ HV 21 1,25 · prêmio caro");
 });
 
 test("sem perna vendida, o cartão diz isso no lugar dos dois números", () => {
@@ -143,8 +144,8 @@ test("critério sem termo no glossário fica sem '?' no número grande", () => {
   const criterio = { ...itemBova().criterio, chave: "custo_mensal", rotulo: "custo mensal equivalente" };
   montar(itemBova({ criterio }));
   expect(screen.getByText("41,2%").parentElement?.textContent).toBe("41,2% custo mensal equivalente");
-  // Os "?" dos números pequenos: ganha, perde, exercício, distância e chance de lucro.
-  expect(screen.getAllByRole("link", { name: /^O que é/ })).toHaveLength(5);
+  // Os "?" dos números pequenos: ganha, perde, exercício, distância, IV ÷ HV 21 e chance.
+  expect(screen.getAllByRole("link", { name: /^O que é/ })).toHaveLength(6);
 });
 
 test("ganho sem limite diz sem limite", () => {

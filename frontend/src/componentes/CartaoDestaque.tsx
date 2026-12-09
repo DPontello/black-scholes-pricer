@@ -102,6 +102,11 @@ export function CartaoDestaque({ familia, rotulo, item, motivoVazio, onVerFamili
               termo="distancia-do-strike"
             />
             <Numero
+              rotulo="IV ÷ HV 21"
+              texto={item.sinal_vol?.texto ?? "sem contexto de vol"}
+              termo="iv-sobre-hv"
+            />
+            <Numero
               rotulo="chance de lucro"
               texto={item.resultado?.chance_texto ?? "—"}
               termo="chance-de-lucro"

@@ -141,6 +141,20 @@ def test_protecao_usa_as_acoes_compradas_da_carteira() -> None:
     assert {e.request.stock.origin for e in vale} == {StockOrigin.COMPRA}  # type: ignore[union-attr]
 
 
+def test_todas_as_familias_levam_o_sinal_de_vol_com_o_contexto_do_ativo() -> None:
+    """Tarefa 2.3: a Proteção e a visão passam a receber o contexto de vol do ativo."""
+    book = _book()
+    contextos = {c.symbol: c.context for c in book.contexts}
+    for familia in Family:
+        for entrada in book.families[familia].items:
+            contexto = contextos[entrada.item.underlying]
+            sinal = entrada.item.vol_signal
+            assert sinal is not None and contexto is not None, familia
+            assert (sinal.hv21, sinal.regime) == (contexto.hv21, contexto.regime)
+    visao = DirectionalView("PETR4", Direction.ALTA, 33.0, NOVEMBRO)
+    assert all(e.item.vol_signal is not None for e in _servico().directional(LARGO, visao).items)
+
+
 def test_direcionais_com_visao_pelo_servico() -> None:
     visao = DirectionalView("PETR4", Direction.ALTA, 33.0, NOVEMBRO)
     resultado = _servico().directional(LARGO, visao)

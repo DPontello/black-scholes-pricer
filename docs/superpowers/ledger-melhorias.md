@@ -497,3 +497,57 @@ Implementação (o autor aprovou o desenho em 30/11):
   dos componentes, do Book e do Aprender (231 passando).
 - Não conferido no app real: o Book com os arquivos da B3 (a largura da tabela com as duas colunas
   novas a 1366 px).
+
+### Tarefa 2.3 — sinal de prêmio caro ou barato (decisões de 30/11)
+
+Branch `feat/book-sinal-de-vol`, a partir da `development` (`6e4520b`, com a 2.2 mergeada pelo PR #26).
+
+- Ruling (autor, 30/11, qual série): a IV que entra na razão é a da **mesma perna da 2.2** (a
+  vendida mais perto do dinheiro); sem perna vendida, a comprada mais perto do dinheiro. Custo se
+  errado: no iron condor e no strangle, só um lado entra na razão.
+- Ruling (autor, 30/11, sem IV própria): quando a série não tem IV própria (sem compra e venda no
+  book), entra a **IV do smile** no strike (a mesma da probabilidade de exercício), e o texto diz
+  "pela IV do smile". Custo se errado: o número passa a depender da interpolação do smile.
+
+Desenho proposto (rulings minhas, para o autor conferir):
+
+- Domínio: `BookItem` ganha `vol_signal` (ticker, IV da série, se veio do smile, HV 21, a razão
+  IV ÷ HV 21 e o regime do ativo); `None` sem contexto de vol do ativo (sem histórico de IV).
+- O selo vem do **regime do ativo** que o app já calcula (`vol_regime`: IV 30 contra a HV 21 e o
+  IV rank): alta → "prêmio caro", baixa → "prêmio barato", neutra → "sem sinal claro". A razão é
+  da série; o selo é do ativo, porque é o regime que o plano manda usar.
+- Não entra no critério nem na ordem do Book (o plano deixa isso para depois da Sprint 5).
+- Tela: coluna "IV ÷ HV 21" na tabela ("1,25 · prêmio caro", "0,97 · sem sinal claro"), com o "?"
+  de um termo novo; "sem contexto de vol" quando não há; o mesmo no cartão de destaque. O selo
+  "vol neutra: sem sinal claro", que hoje só a Volatilidade mostra, deixa de se repetir nos
+  rótulos do item, porque a coluna já diz.
+
+Implementação (o autor aprovou o desenho em 30/11):
+
+- Domínio (`domain/book/`): `VolSignal` (ticker, IV da série, `from_smile`, HV 21, regime do
+  ativo; `ratio` = IV ÷ HV 21) e `BookItem.vol_signal`. Em `scan.py`, `vol_signal` escolhe a perna
+  de referência (`_mais_perto`, a mesma regra da 2.2: vendida, senão comprada) e usa a IV própria
+  (`LegRisk.implied_vol`), senão a do smile; `scan_vol_signal` serve às famílias que varrem a
+  cadeia. A Renda monta o mesmo a partir da `CandidateLeg`.
+- Famílias: a Volatilidade e a compra barata já tinham o contexto; a Proteção e as Direcionais com
+  visão ganharam o parâmetro opcional `context`, que o `BookService` passa (o mesmo contexto que já
+  calculava, também no `directional`).
+- Ruling: o rótulo `SEM_SINAL_CLARO` saiu do enum e da tela: o regime neutro aparece no selo do
+  sinal ("sem sinal claro"), em todas as famílias, e não se repete nos rótulos da Volatilidade. O
+  teste que conferia o rótulo passou a conferir o regime neutro no sinal.
+- API: `sinal_vol` em cada item (`ticker`, `iv`, `pelo_smile`, `hv21`, `razao`, `razao_texto`,
+  `selo` — `caro`, `barato` ou `sem_sinal` —, e `texto`, por exemplo "1,25 · prêmio caro · pela IV
+  do smile"); `null` sem contexto de vol do ativo.
+- Tela: coluna "IV ÷ HV 21" depois de "Distância", com o "?" de um termo novo ("IV ÷ HV 21", que
+  liga a HV 21 e o regime "Vol cara, normal e barata"); "sem contexto de vol" quando não há. O
+  cartão de destaque mostra o mesmo. O selo segue o regime do ativo: vol cara → prêmio caro, vol
+  barata → prêmio barato, vol normal → sem sinal claro. README atualizado.
+- Testes: a regra (cinco casos, com e sem vendida, sem IV própria, sem contexto, valores
+  inválidos), um por família, o serviço (todas as famílias e a visão com o sinal do contexto do
+  ativo), a API (o selo e os números em pt-BR) e a tela (tabela com e sem contexto, cartão). O
+  teste que contava 5 "?" no cartão passou a contar 6.
+- Checagens: ruff, ruff format, mypy, import-linter; pytest em `tests/book`, `tests/income`,
+  `tests/application`, `tests/web` e `tests/adapters` (1846 passando antes do ajuste do mypy; o
+  Book de novo depois dele, 179); `tsc --noEmit` e os testes dos componentes, do Book e do Aprender
+  (232 passando).
+- Não conferido no app real: a tabela com dez colunas a 1366 px.

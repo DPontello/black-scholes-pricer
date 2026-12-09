@@ -48,6 +48,20 @@ export type ItemBook = {
   pedido: PedidoAnalise;
   resultado: ResultadoBook | null;
   perna_vendida: PernaVendida | null;
+  sinal_vol: SinalVol | null;
+};
+
+/** A razão IV da série ÷ HV 21 e o selo do regime do ativo (caro, barato ou sem sinal claro).
+ * `null` sem contexto de vol do ativo. Não entra na ordem do Book. */
+export type SinalVol = {
+  ticker: string;
+  iv: number;
+  pelo_smile: boolean;
+  hv21: number;
+  razao: number;
+  razao_texto: string;
+  selo: "caro" | "barato" | "sem_sinal";
+  texto: string;
 };
 
 /** A perna vendida mais perto do dinheiro: probabilidade de exercício (pelo modelo) e distância
